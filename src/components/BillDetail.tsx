@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ArrowLeft, Landmark, Milestone, Sparkles, CheckCircle2, AlertCircle, Share2, ThumbsUp, ThumbsDown, Vote, MessageSquare, Send, Stars, Play, RefreshCw, Bookmark, ArrowUpRight, Printer, Mail, Check, Clock, ChevronRight } from "lucide-react";
+import { ArrowLeft, Landmark, Milestone, Sparkles, CheckCircle2, AlertCircle, Share2, ThumbsUp, ThumbsDown, Vote, MessageSquare, Send, Stars, Play, RefreshCw, Bookmark, ArrowUpRight, Printer, Mail, Check, Clock, ChevronRight, Link2, Copy } from "lucide-react";
 import { Bill, Chamber, LegislativeStage, UserReview, Legislator } from "../types";
 
 interface BillDetailProps {
@@ -54,6 +54,11 @@ export default function BillDetail({
   const [simulatedStage, setSimulatedStage] = useState<LegislativeStage>(LegislativeStage.FIRST_READING);
   const [simulatedNote, setSimulatedNote] = useState("");
   const [simulating, setSimulating] = useState(false);
+
+  // Share & Copy feedback states
+  const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const stagesList = Object.values(LegislativeStage);
 
@@ -105,8 +110,6 @@ export default function BillDetail({
     );
   }
 
-  const [copied, setCopied] = useState(false);
-
   const lastUpdatedFormatted = (() => {
     try {
       if (!bill.lastUpdated) return "N/A";
@@ -140,9 +143,73 @@ export default function BillDetail({
     ? bill.sponsorName
     : sponsorPrefix ? `${sponsorPrefix} ${bill.sponsorName}` : bill.sponsorName;
 
-  const billUrl = `${window.location.origin}/?billId=${bill.id}`;
+  const billUrl = typeof window !== "undefined" ? `${window.location.origin}/?billId=${bill.id}` : "";
   
   const shareText = `I wanted to share with you information about a legislative bill that I found particularly interesting. \nBelow are the details of the bill:\n\n- Title: ${bill.billNumber}: ${bill.title}.\n- Chamber: ${bill.chamberOfOrigin === Chamber.SENATE ? "SENATE" : "HOUSE"}\n- Stage: ${bill.currentStage}\n- Sponsor: ${cleanSponsorName}\n- Category: ${shortCategory}\n- Last Updated: ${lastUpdatedFormatted}\n\nI thought you might find this bill relevant or informative. Feel free to follow the URL provided to learn more about it.\n\n${billUrl}`;
+
+  // Feature detection for Web Share API
+  const canWebShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+  const handleShareNative = async () => {
+    const shareData = {
+      title: `${bill.billNumber}: ${bill.title}`,
+      text: `Track 10th National Assembly Bill: ${bill.billNumber} - ${bill.title} (${bill.currentStage}, ${bill.chamberOfOrigin})`,
+      url: billUrl,
+    };
+
+    if (canWebShare) {
+      try {
+        await navigator.share(shareData);
+        setToastMessage("Shared successfully!");
+        setTimeout(() => setToastMessage(null), 2500);
+        return;
+      } catch (err: any) {
+        if (err?.name === "AbortError") {
+          // User cancelled or dismissed native share dialog
+          return;
+        }
+        console.warn("Web Share API error, falling back to copy:", err);
+      }
+    }
+
+    // Fallback if Web Share API is unavailable or rejected: copy direct link
+    await handleCopyLink();
+  };
+
+  const handleCopyLink = async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(billUrl);
+      } else {
+        throw new Error("Clipboard API not available");
+      }
+      setLinkCopied(true);
+      setToastMessage("Direct link copied to clipboard!");
+      setTimeout(() => {
+        setLinkCopied(false);
+        setToastMessage(null);
+      }, 2500);
+    } catch (err) {
+      try {
+        const input = document.createElement("input");
+        input.value = billUrl;
+        input.style.position = "fixed";
+        input.style.opacity = "0";
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand("copy");
+        document.body.removeChild(input);
+        setLinkCopied(true);
+        setToastMessage("Direct link copied to clipboard!");
+        setTimeout(() => {
+          setLinkCopied(false);
+          setToastMessage(null);
+        }, 2500);
+      } catch (e) {
+        console.error("Failed to copy link:", e);
+      }
+    }
+  };
 
   const handleShareEmail = () => {
     const subject = encodeURIComponent(`Legislative Bill Info: ${bill.billNumber}`);
@@ -151,28 +218,46 @@ export default function BillDetail({
   };
 
   const handleShareTwitter = () => {
-    const text = encodeURIComponent(`Check out legislative bill ${bill.billNumber}: ${bill.title}`);
+    const text = encodeURIComponent(`Track 10th National Assembly Bill: ${bill.billNumber} — ${bill.title} (${bill.currentStage})`);
     const url = encodeURIComponent(billUrl);
-    window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, "_blank");
+    window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, "_blank", "noopener,noreferrer");
   };
 
   const handleShareWhatsApp = () => {
-    const text = encodeURIComponent(shareText);
-    window.open(`https://api.whatsapp.com/send?text=${text}`, "_blank");
+    const text = encodeURIComponent(`*${bill.billNumber}: ${bill.title}*\nChamber: ${bill.chamberOfOrigin}\nCurrent Stage: ${bill.currentStage}\n\nTrack progress on National Assembly Bills Tracker:\n${billUrl}`);
+    window.open(`https://api.whatsapp.com/send?text=${text}`, "_blank", "noopener,noreferrer");
+  };
+
+  const handleShareLinkedIn = () => {
+    const url = encodeURIComponent(billUrl);
+    window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${url}`, "_blank", "noopener,noreferrer");
+  };
+
+  const handleShareFacebook = () => {
+    const url = encodeURIComponent(billUrl);
+    window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, "_blank", "noopener,noreferrer");
   };
 
   const handleCopySummary = async () => {
     try {
       await navigator.clipboard.writeText(shareText);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setToastMessage("Full summary copied to clipboard!");
+      setTimeout(() => {
+        setCopied(false);
+        setToastMessage(null);
+      }, 2500);
     } catch (err) {
       const textarea = document.getElementById(`share-summary-text-${bill.id}`) as HTMLTextAreaElement;
       if (textarea) {
         textarea.select();
         document.execCommand('copy');
         setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+        setToastMessage("Full summary copied to clipboard!");
+        setTimeout(() => {
+          setCopied(false);
+          setToastMessage(null);
+        }, 2500);
       }
     }
   };
@@ -426,22 +511,46 @@ export default function BillDetail({
             <span>Back to Legislation</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Social Media Share / Web Share Button */}
+            <button
+              onClick={handleShareNative}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-xl border flex items-center gap-1.5 transition cursor-pointer shadow-xs ${
+                linkCopied
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                  : "bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border-slate-205 hover:border-slate-300"
+              }`}
+              id="btn-share-bill-top"
+              title={canWebShare ? "Share via social apps or copy direct link" : "Copy direct link to this bill"}
+            >
+              {linkCopied ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600 stroke-[2.5]" />
+                  <span className="text-emerald-700 font-bold">Link Copied!</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Share</span>
+                </>
+              )}
+            </button>
+
             {/* Print Summary Button */}
             <button
               onClick={() => window.print()}
-              className="px-3 py-1.5 text-xs font-semibold rounded-xl border bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border-slate-205 flex items-center gap-1.5 transition cursor-pointer shadow-sm hover:border-slate-300"
+              className="px-3 py-1.5 text-xs font-semibold rounded-xl border bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border-slate-205 flex items-center gap-1.5 transition cursor-pointer shadow-xs hover:border-slate-300"
               id="btn-print-bill"
               title="Print clean legislative summary"
             >
-              <Printer className="w-3.5 h-3.5 text-blue-600 animate-pulse" />
+              <Printer className="w-3.5 h-3.5 text-blue-600" />
               <span>Print Summary</span>
             </button>
 
             {onToggleBookmark && (
               <button
                 onClick={() => onToggleBookmark(bill.id)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-xl border flex items-center gap-1.5 transition ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-xl border flex items-center gap-1.5 transition cursor-pointer ${
                   isBookmarked
                     ? "bg-amber-500/10 text-amber-700 border-amber-300 hover:bg-amber-500/20"
                     : "bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-205"
@@ -1103,52 +1212,128 @@ export default function BillDetail({
           </div>
 
           {/* SHARE BILL MODULE */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <h3 className="text-sm font-bold font-display text-slate-900 flex items-center gap-1.5">
-              <Share2 className="w-4.5 h-4.5 text-blue-600" />
-              <span>Share Bill Information</span>
-            </h3>
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4" id="bill-share-sidebar-module">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold font-display text-slate-900 flex items-center gap-1.5">
+                <Share2 className="w-4.5 h-4.5 text-blue-600" />
+                <span>Share & Direct Link</span>
+              </h3>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold border border-blue-100">
+                10th NASS
+              </span>
+            </div>
             <p className="text-xs text-slate-500 leading-normal font-medium">
-              Share a beautifully formatted summary of this legislative proposal with journalists, colleagues, or constituents.
+              Share a direct link to this proposal or distribute a formatted legislative summary with constituents and colleagues.
             </p>
 
-            {/* Quick Share Buttons Grid */}
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                onClick={handleShareEmail}
-                className="py-2 px-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 text-slate-700 font-bold text-[10px] rounded-lg flex flex-col items-center justify-center gap-1.5 transition cursor-pointer"
-                title="Share via Email"
-              >
-                <Mail className="w-4 h-4 text-blue-600" />
-                <span>Email</span>
-              </button>
+            {/* Direct Bill Link Copy Box */}
+            <div className="space-y-1.5 pt-1">
+              <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider">
+                Direct Bill URL
+              </label>
+              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl p-1.5 focus-within:border-blue-400 focus-within:ring-1 focus-within:ring-blue-400 transition">
+                <Link2 className="w-4 h-4 text-slate-400 ml-1.5 shrink-0" />
+                <input
+                  type="text"
+                  readOnly
+                  value={billUrl}
+                  onClick={(e) => (e.target as HTMLInputElement).select()}
+                  className="bg-transparent text-[11px] font-mono text-slate-700 w-full outline-none select-all truncate"
+                  title="Direct link to this bill"
+                  id="direct-bill-link-input"
+                />
+                <button
+                  onClick={handleCopyLink}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition flex items-center gap-1 cursor-pointer ${
+                    linkCopied
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
+                  }`}
+                  id="btn-copy-direct-bill-link"
+                  title="Copy direct link to clipboard"
+                >
+                  {linkCopied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                      <span>Copied!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy Link</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
 
-              <button
-                onClick={handleShareTwitter}
-                className="py-2 px-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 text-slate-700 font-bold text-[10px] rounded-lg flex flex-col items-center justify-center gap-1.5 transition cursor-pointer"
-                title="Share on Twitter / X"
-              >
-                <span className="text-sky-500 font-extrabold text-sm font-sans">𝕏</span>
-                <span>Twitter</span>
-              </button>
+            {/* Web Share API Action (System / Mobile Share Sheet) */}
+            <button
+              onClick={handleShareNative}
+              className="w-full py-2.5 px-3 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition cursor-pointer shadow-xs"
+              id="btn-trigger-web-share"
+              title={canWebShare ? "Open device native share dialog" : "Copy direct link to clipboard"}
+            >
+              <Share2 className="w-4 h-4 text-blue-400" />
+              <span>{canWebShare ? "Share via Device Apps" : "Share Direct Link"}</span>
+            </button>
 
-              <button
-                onClick={handleShareWhatsApp}
-                className="py-2 px-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 text-slate-700 font-bold text-[10px] rounded-lg flex flex-col items-center justify-center gap-1.5 transition cursor-pointer"
-                title="Share on WhatsApp"
-              >
-                <span className="text-emerald-500 font-extrabold text-sm">💬</span>
-                <span>WhatsApp</span>
-              </button>
+            {/* Social Media Channels Grid */}
+            <div className="space-y-1.5 pt-1">
+              <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">
+                Social Networks
+              </span>
+              <div className="grid grid-cols-4 gap-2">
+                <button
+                  onClick={handleShareTwitter}
+                  className="py-2 px-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 text-slate-700 font-bold text-[10px] rounded-xl flex flex-col items-center justify-center gap-1 transition cursor-pointer"
+                  title="Share on Twitter / X"
+                  id="btn-share-twitter"
+                >
+                  <span className="text-slate-900 font-black text-sm font-sans">𝕏</span>
+                  <span>X / Twitter</span>
+                </button>
+
+                <button
+                  onClick={handleShareWhatsApp}
+                  className="py-2 px-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 text-slate-700 font-bold text-[10px] rounded-xl flex flex-col items-center justify-center gap-1 transition cursor-pointer"
+                  title="Share on WhatsApp"
+                  id="btn-share-whatsapp"
+                >
+                  <span className="text-emerald-500 font-extrabold text-sm">💬</span>
+                  <span>WhatsApp</span>
+                </button>
+
+                <button
+                  onClick={handleShareLinkedIn}
+                  className="py-2 px-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 text-slate-700 font-bold text-[10px] rounded-xl flex flex-col items-center justify-center gap-1 transition cursor-pointer"
+                  title="Share on LinkedIn"
+                  id="btn-share-linkedin"
+                >
+                  <span className="text-blue-700 font-extrabold text-sm font-sans">in</span>
+                  <span>LinkedIn</span>
+                </button>
+
+                <button
+                  onClick={handleShareEmail}
+                  className="py-2 px-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 text-slate-700 font-bold text-[10px] rounded-xl flex flex-col items-center justify-center gap-1 transition cursor-pointer"
+                  title="Share via Email"
+                  id="btn-share-email"
+                >
+                  <Mail className="w-4 h-4 text-blue-600" />
+                  <span>Email</span>
+                </button>
+              </div>
             </div>
 
             {/* Structured Copy Area */}
             <div className="space-y-2 pt-2 border-t border-slate-100">
               <div className="flex justify-between items-center">
-                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Shareable Summary</span>
+                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Formatted Summary</span>
                 <button
                   onClick={handleCopySummary}
                   className="text-[10px] text-blue-600 hover:text-blue-700 font-bold hover:underline flex items-center gap-1 cursor-pointer"
+                  id="btn-copy-formatted-summary"
                 >
                   {copied ? "✓ Copied!" : "📋 Copy"}
                 </button>
@@ -1158,7 +1343,7 @@ export default function BillDetail({
                 <textarea
                   readOnly
                   value={shareText}
-                  className="w-full h-32 p-2.5 bg-slate-50 border border-slate-200 text-[10px] font-mono rounded-lg outline-none text-slate-600 leading-relaxed overflow-y-auto resize-none select-all focus:ring-1 focus:ring-blue-500"
+                  className="w-full h-24 p-2.5 bg-slate-50 border border-slate-200 text-[10px] font-mono rounded-lg outline-none text-slate-600 leading-relaxed overflow-y-auto resize-none select-all focus:ring-1 focus:ring-blue-500"
                   id={`share-summary-text-${bill.id}`}
                 />
               </div>
@@ -1265,6 +1450,23 @@ export default function BillDetail({
         </div>
       </div>
       </div> {/* Closing standard interactive web UI - print:hidden layout */}
+
+      {/* Toast Notification for share / link copy */}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 15, scale: 0.95 }}
+            transition={{ duration: 0.2 }}
+            className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-xs font-bold border border-slate-800"
+            id="share-toast-notification"
+          >
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{toastMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
