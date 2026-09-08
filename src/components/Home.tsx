@@ -822,7 +822,7 @@ export default function Home({
       </div>
 
       {/* Legislative Calendar View Section */}
-      <section className="bg-white p-6 md:p-8 rounded-3xl border border-slate-200/90 shadow-sm space-y-6" id="legislative-calendar-view">
+      <section className="bg-white p-6 md:p-8 rounded-3xl shadow-sm space-y-6" id="legislative-calendar-view">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-150/70 pb-5">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-100 text-[11px] font-bold tracking-tight uppercase">
