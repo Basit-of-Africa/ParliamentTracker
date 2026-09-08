@@ -15,6 +15,7 @@ import LegislatorDirectory from "./components/LegislatorDirectory";
 import LegislatorDetail from "./components/LegislatorDetail";
 import AICopilot from "./components/AICopilot";
 import CitizenProposal from "./components/CitizenProposal";
+import WatchlistEmptyPlaceholder from "./components/WatchlistEmptyPlaceholder";
 
 import { Bill, Legislator, Chamber, LegislativeStage, UserReview } from "./types";
 import { INITIAL_LEGISLATORS, INITIAL_BILLS } from "./initialData";
@@ -651,14 +652,24 @@ export default function App() {
                           Your curated selection of 10th National Assembly Senate and House bills and custom citizen proposals. Follow active readings, cast votes, and send direct emails to sponsors.
                         </p>
                       </div>
-                      <BillsList
-                        bills={bills.filter(b => bookmarkedBillIds.includes(b.id))}
-                        onSelectBill={handleSelectBillAndRedirect}
-                        onNavigateToPropose={() => setActiveTab("propose")}
-                        bookmarkedIds={bookmarkedBillIds}
-                        onToggleBookmark={handleToggleBookmark}
-                        emptyStateText="Your legislative watchlist is currently empty. Visit the 'Bills & Legislation' tab to find and add active bills to track."
-                      />
+                      {bills.filter(b => bookmarkedBillIds.includes(b.id)).length === 0 ? (
+                        <WatchlistEmptyPlaceholder
+                          bills={bills}
+                          onSelectBill={handleSelectBillAndRedirect}
+                          onNavigateToBills={() => setActiveTab("bills")}
+                          onNavigateToPropose={() => setActiveTab("propose")}
+                          onToggleBookmark={handleToggleBookmark}
+                        />
+                      ) : (
+                        <BillsList
+                          bills={bills.filter(b => bookmarkedBillIds.includes(b.id))}
+                          onSelectBill={handleSelectBillAndRedirect}
+                          onNavigateToPropose={() => setActiveTab("propose")}
+                          bookmarkedIds={bookmarkedBillIds}
+                          onToggleBookmark={handleToggleBookmark}
+                          emptyStateText="No bills match your search criteria in your watchlist."
+                        />
+                      )}
                     </div>
                   )}
 
