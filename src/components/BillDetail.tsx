@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ArrowLeft, Landmark, Milestone, Sparkles, CheckCircle2, AlertCircle, Share2, ThumbsUp, ThumbsDown, Vote, MessageSquare, Send, Stars, Play, RefreshCw, Bookmark, ArrowUpRight, Printer, Mail, Check, Clock, ChevronRight, Link2, Copy } from "lucide-react";
+import { ArrowLeft, Landmark, Milestone, Sparkles, CheckCircle2, AlertCircle, Share2, ThumbsUp, ThumbsDown, Vote, MessageSquare, Send, Stars, Play, RefreshCw, Bookmark, ArrowUpRight, Printer, Mail, Check, Clock, ChevronRight, Link2, Copy, Download, FileText, FileCode, ChevronDown } from "lucide-react";
 import { Bill, Chamber, LegislativeStage, UserReview, Legislator } from "../types";
 
 interface BillDetailProps {
@@ -59,6 +59,7 @@ export default function BillDetail({
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [showDownloadMenu, setShowDownloadMenu] = useState(false);
 
   const stagesList = Object.values(LegislativeStage);
 
@@ -260,6 +261,167 @@ export default function BillDetail({
         }, 2500);
       }
     }
+  };
+
+  const downloadFile = (filename: string, content: string, mimeType: string) => {
+    try {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      console.error("Failed to download file:", e);
+    }
+  };
+
+  const handleDownloadTxt = () => {
+    const safeNumber = (bill.billNumber || "bill").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const filename = `${safeNumber}_official_record.txt`;
+    
+    const separator = "=".repeat(78);
+    const subSeparator = "-".repeat(78);
+    
+    let content = `${separator}\n`;
+    content += `FEDERAL REPUBLIC OF NIGERIA - 10TH NATIONAL ASSEMBLY\n`;
+    content += `OFFICIAL LEGISLATIVE BILL ARCHIVE DOSSIER\n`;
+    content += `${separator}\n\n`;
+    
+    content += `[1] BILL IDENTIFICATION\n`;
+    content += `Bill Number:           ${bill.billNumber}\n`;
+    content += `Official Title:        ${bill.fullTitle || bill.title}\n`;
+    content += `Short Title:           ${bill.title}\n`;
+    content += `Chamber of Origin:     ${bill.chamberOfOrigin}\n`;
+    content += `Policy Category:       ${bill.category}\n`;
+    content += `Keywords / Tags:       ${bill.tags && bill.tags.length > 0 ? bill.tags.join(", ") : "N/A"}\n\n`;
+    
+    content += `[2] SPONSORSHIP & DATES\n`;
+    content += `Primary Sponsor:       ${cleanSponsorName} (${bill.sponsorChamber})\n`;
+    if (sponsor) {
+      content += `Sponsor Constituency:  ${sponsor.constituency}, ${sponsor.state} State (${sponsor.party})\n`;
+    }
+    content += `Date Introduced:       ${bill.dateProposed || "N/A"}\n`;
+    content += `Last Updated:          ${lastUpdatedFormatted}\n`;
+    content += `Current Stage:         ${bill.currentStage} (${bill.stageProgress}% Completed)\n\n`;
+    
+    content += `[3] LEGISLATIVE SUMMARY\n`;
+    content += `${bill.summary || "No executive summary available."}\n\n`;
+    
+    content += `[4] CITIZEN VOTING & ENGAGEMENT\n`;
+    const vFor = bill.votesFor || 0;
+    const vAgainst = bill.votesAgainst || 0;
+    const vTotal = vFor + vAgainst;
+    const approval = vTotal > 0 ? Math.round((vFor / vTotal) * 100) : 0;
+    content += `Votes in Support:      ${vFor}\n`;
+    content += `Votes in Opposition:   ${vAgainst}\n`;
+    content += `Total Citizen Votes:   ${vTotal}\n`;
+    content += `Citizen Approval Rate: ${approval}%\n\n`;
+    
+    if (bill.timeline && bill.timeline.length > 0) {
+      content += `[5] PROGRESSION TIMELINE & MILESTONES\n`;
+      bill.timeline.forEach((item, idx) => {
+        const mark = item.completed ? "[X] COMPLETED:" : "[ ] PENDING:  ";
+        content += `${idx + 1}. ${mark} ${item.stage} (${item.date || "Date Pending"})\n`;
+        if (item.note) {
+          content += `   Notes: ${item.note}\n`;
+        }
+      });
+      content += `\n`;
+    }
+    
+    if (bill.aiAnalysis) {
+      content += `[6] IMPACT & POLICY ASSESSMENT\n`;
+      content += `Executive Impact:      ${bill.aiAnalysis.publicImpact || "N/A"}\n`;
+      content += `Financial Implication: ${bill.aiAnalysis.financialImplication || "N/A"}\n`;
+      if (bill.aiAnalysis.sectorsAffected && bill.aiAnalysis.sectorsAffected.length > 0) {
+        content += `Sectors Affected:      ${bill.aiAnalysis.sectorsAffected.join(", ")}\n`;
+      }
+      if (bill.aiAnalysis.pros && bill.aiAnalysis.pros.length > 0) {
+        content += `Key Benefits (Pros):\n`;
+        bill.aiAnalysis.pros.forEach(p => {
+          content += `  + ${p}\n`;
+        });
+      }
+      if (bill.aiAnalysis.cons && bill.aiAnalysis.cons.length > 0) {
+        content += `Concerns / Challenges (Cons):\n`;
+        bill.aiAnalysis.cons.forEach(c => {
+          content += `  - ${c}\n`;
+        });
+      }
+      content += `\n`;
+    }
+    
+    content += `${subSeparator}\n`;
+    content += `ONLINE VERIFICATION & TRACKING:\n`;
+    content += `${billUrl}\n\n`;
+    content += `Record Export Date:    ${new Date().toLocaleString()}\n`;
+    content += `Source:                Nigerian National Assembly Digital Bills Tracker\n`;
+    content += `${separator}\n`;
+    
+    downloadFile(filename, content, "text/plain;charset=utf-8");
+    setToastMessage("Bill record downloaded as Text (.txt)!");
+    setTimeout(() => setToastMessage(null), 2500);
+    setShowDownloadMenu(false);
+  };
+
+  const handleDownloadJson = () => {
+    const safeNumber = (bill.billNumber || "bill").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const filename = `${safeNumber}_legislative_record.json`;
+    
+    const vFor = bill.votesFor || 0;
+    const vAgainst = bill.votesAgainst || 0;
+    const vTotal = vFor + vAgainst;
+    const approval = vTotal > 0 ? Math.round((vFor / vTotal) * 100) : 0;
+    
+    const payload = {
+      exportMetadata: {
+        source: "Nigerian National Assembly Digital Bills Tracker",
+        legislativeBody: "10th National Assembly of the Federal Republic of Nigeria",
+        exportTimestamp: new Date().toISOString(),
+        recordUrl: billUrl,
+        formatVersion: "1.0"
+      },
+      bill: {
+        id: bill.id,
+        billNumber: bill.billNumber,
+        title: bill.title,
+        fullTitle: bill.fullTitle || bill.title,
+        chamberOfOrigin: bill.chamberOfOrigin,
+        category: bill.category,
+        currentStage: bill.currentStage,
+        stageProgress: bill.stageProgress,
+        dateProposed: bill.dateProposed,
+        lastUpdated: bill.lastUpdated,
+        summary: bill.summary,
+        tags: bill.tags || [],
+        sponsor: {
+          id: bill.sponsorId,
+          name: cleanSponsorName,
+          chamber: bill.sponsorChamber,
+          state: sponsor?.state,
+          constituency: sponsor?.constituency,
+          party: sponsor?.party
+        },
+        voting: {
+          votesFor: vFor,
+          votesAgainst: vAgainst,
+          totalVotes: vTotal,
+          citizenApprovalPercentage: approval
+        },
+        timeline: bill.timeline || [],
+        aiAnalysis: bill.aiAnalysis || null
+      }
+    };
+    
+    const content = JSON.stringify(payload, null, 2);
+    downloadFile(filename, content, "application/json;charset=utf-8");
+    setToastMessage("Bill record downloaded as JSON (.json)!");
+    setTimeout(() => setToastMessage(null), 2500);
+    setShowDownloadMenu(false);
   };
 
   // Calculate vote percentages
@@ -546,6 +708,71 @@ export default function BillDetail({
               <Printer className="w-3.5 h-3.5 text-blue-600" />
               <span>Print Summary</span>
             </button>
+
+            {/* Download Bill Record Dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setShowDownloadMenu(!showDownloadMenu)}
+                className="px-3 py-1.5 text-xs font-semibold rounded-xl border bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border-slate-205 flex items-center gap-1.5 transition cursor-pointer shadow-xs hover:border-slate-300"
+                id="btn-download-bill-dropdown"
+                title="Download bill information as Text (.txt) or JSON (.json) for local record-keeping"
+              >
+                <Download className="w-3.5 h-3.5 text-blue-600" />
+                <span>Download</span>
+                <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform duration-150 ${showDownloadMenu ? "rotate-180" : ""}`} />
+              </button>
+
+              {showDownloadMenu && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setShowDownloadMenu(false)}
+                  />
+                  <div
+                    className="absolute right-0 mt-1.5 w-64 bg-white rounded-2xl border border-slate-200 shadow-xl p-2 z-50 space-y-1 animate-in fade-in slide-in-from-top-1 duration-150"
+                    id="download-format-options-menu"
+                  >
+                    <div className="px-2.5 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      Export Local Record
+                    </div>
+
+                    <button
+                      onClick={handleDownloadTxt}
+                      className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-2.5 transition cursor-pointer group"
+                      id="btn-download-bill-txt"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-blue-50 group-hover:bg-blue-100 text-blue-600 flex items-center justify-center shrink-0 transition">
+                        <FileText className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                          <span>Text Dossier</span>
+                          <span className="text-[10px] px-1.5 py-0.2 bg-slate-100 rounded text-slate-600 font-mono">.txt</span>
+                        </div>
+                        <div className="text-[10px] text-slate-500 font-normal">Formatted legislative summary & timeline</div>
+                      </div>
+                    </button>
+
+                    <button
+                      onClick={handleDownloadJson}
+                      className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-2.5 transition cursor-pointer group"
+                      id="btn-download-bill-json"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-amber-50 group-hover:bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 transition">
+                        <FileCode className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                          <span>JSON Data</span>
+                          <span className="text-[10px] px-1.5 py-0.2 bg-amber-50 border border-amber-200/50 rounded text-amber-700 font-mono">.json</span>
+                        </div>
+                        <div className="text-[10px] text-slate-500 font-normal">Structured machine-readable data</div>
+                      </div>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
 
             {onToggleBookmark && (
               <button
@@ -1346,6 +1573,37 @@ export default function BillDetail({
                   className="w-full h-24 p-2.5 bg-slate-50 border border-slate-200 text-[10px] font-mono rounded-lg outline-none text-slate-600 leading-relaxed overflow-y-auto resize-none select-all focus:ring-1 focus:ring-blue-500"
                   id={`share-summary-text-${bill.id}`}
                 />
+              </div>
+            </div>
+
+            {/* Local Record-keeping Download Section */}
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              <div className="flex justify-between items-center">
+                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Local Record-keeping</span>
+                <span className="text-[10px] text-blue-600 font-semibold flex items-center gap-1">
+                  <Download className="w-3 h-3" />
+                  <span>Download</span>
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={handleDownloadTxt}
+                  className="py-2.5 px-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold text-slate-700 transition cursor-pointer shadow-2xs"
+                  id="btn-sidebar-download-txt"
+                  title="Download bill record as plain text dossier (.txt)"
+                >
+                  <FileText className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span>Text (.txt)</span>
+                </button>
+                <button
+                  onClick={handleDownloadJson}
+                  className="py-2.5 px-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold text-slate-700 transition cursor-pointer shadow-2xs"
+                  id="btn-sidebar-download-json"
+                  title="Download bill record as structured data file (.json)"
+                >
+                  <FileCode className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span>JSON (.json)</span>
+                </button>
               </div>
             </div>
           </div>
