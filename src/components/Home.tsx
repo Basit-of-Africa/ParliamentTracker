@@ -3,33 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from "react";
-import { 
-  Landmark, 
-  FileText, 
-  Users, 
-  Sparkles, 
-  BookOpen, 
-  Vote, 
-  Percent,
-  ChevronRight, 
-  ArrowRight, 
-  ShieldCheck, 
-  CheckCircle, 
-  Mail, 
-  PieChart, 
-  Star,
-  Award,
-  Calendar,
-  MapPin,
-  Clock,
-  Search
-} from "lucide-react";
-import { Bill, Legislator, PoliticalParty } from "../types";
-import LegislativeTrendsChart from "./LegislativeTrendsChart";
-import billsTrackingImg from "../assets/images/nigerian_bills_tracking_1780678714513.png";
-import civicPetitionsImg from "../assets/images/nigerian_civic_petitions_1780678729589.png";
-import legislatorsScoresImg from "../assets/images/nigerian_legislators_scores_1780678744320.png";
+import React, { useMemo, useState } from "react";
+import { Bill, Chamber, Legislator, LegislativeStage } from "../types";
+import { STAGE_ORDER, StageTrack, formatDate, stageLabel } from "./StageTrack";
 
 interface HomeProps {
   bills: Bill[];
@@ -37,6 +13,8 @@ interface HomeProps {
   onNavigateTab: (tab: string) => void;
   onSelectBill: (billId: string) => void;
   onSelectLegislator: (legId: string) => void;
+  /** Opens the Bills list with the search box pre-filled. */
+  onSearchBills: (query: string) => void;
   onRefresh: () => void;
   stats: {
     totalBills: number;
@@ -47,997 +25,281 @@ interface HomeProps {
   };
 }
 
-export default function Home({ 
-  bills, 
-  legislators, 
-  onNavigateTab, 
-  onSelectBill, 
+const SEARCH_SUGGESTIONS = ["Electoral Act", "Appropriation", "Health", "Lagos"];
+
+export default function Home({
+  bills,
+  legislators,
+  onNavigateTab,
+  onSelectBill,
   onSelectLegislator,
-  onRefresh,
-  stats 
+  onSearchBills,
+  stats,
 }: HomeProps) {
-
-  // Legislative Calendar Mock State Data
   const [searchQuery, setSearchQuery] = useState("");
-  const [isSearching, setIsSearching] = useState(false);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!searchQuery.trim()) return;
-    
-    // Check if query matches any MP or Bill
-    const queryLower = searchQuery.toLowerCase();
-    const matchedBill = bills.find(b => b.title.toLowerCase().includes(queryLower) || b.billNumber.toLowerCase().includes(queryLower));
-    const matchedMP = legislators.find(l => l.name.toLowerCase().includes(queryLower) || l.constituency.toLowerCase().includes(queryLower) || l.state.toLowerCase().includes(queryLower));
-
-    if (matchedBill) {
-      onSelectBill(matchedBill.id);
-    } else if (matchedMP) {
-      onSelectLegislator(matchedMP.id);
-    } else {
-      onNavigateTab("bills");
+  // A name or place that matches a member (and no bill title) opens that member;
+  // anything else opens the Bills list filtered by the query.
+  const runSearch = (raw: string) => {
+    const query = raw.trim();
+    if (!query) return;
+    const q = query.toLowerCase();
+    const billTitleMatch = bills.some((b) => b.title.toLowerCase().includes(q) || b.billNumber.toLowerCase() === q);
+    const memberMatches = legislators.filter((l) => l.name.toLowerCase().includes(q));
+    if (!billTitleMatch && memberMatches.length === 1) {
+      onSelectLegislator(memberMatches[0].id);
+      return;
     }
+    if (!billTitleMatch && memberMatches.length > 1) {
+      onNavigateTab("mps");
+      return;
+    }
+    onSearchBills(query);
   };
 
-  const MOCK_CALENDAR_EVENTS = [
-    {
-      id: "evt-1",
-      title: "Plenary Session: Debate on Constitutional Reform Bills",
-      type: "plenary",
-      date: "June 09, 2026",
-      rawDate: "2026-06-09",
-      time: "10:00 AM",
-      chamber: "Senate",
-      location: "Main Senate Chamber, National Assembly Dome",
-      description: "Second reading and primary debate on the proposed amendments regarding judicial independence, federal budget timeliness, and state police creation frameworks.",
-      facilitator: "Senator Godswill Akpabio (President of the Senate)"
-    },
-    {
-      id: "evt-2",
-      title: "Committee on Finance: Public Hearing on Tax Reform & Harmonization Bill",
-      type: "committee",
-      date: "June 11, 2026",
-      rawDate: "2026-06-11",
-      time: "11:30 AM",
-      chamber: "Joint",
-      location: "Committee Room 102, Senate Building",
-      description: "High-level interactive session gathering civic organization representatives, business coalitions, and finance stakeholders to submit memoranda on digital service tax thresholds.",
-      facilitator: "Hon. James Faleke (Chairman, Joint Finance Committee)"
-    },
-    {
-      id: "evt-3",
-      title: "Plenary Session: Healthcare Workers Protection & Safety Trust Bill",
-      type: "plenary",
-      date: "June 16, 2026",
-      rawDate: "2026-06-16",
-      time: "10:00 AM",
-      chamber: "House",
-      location: "House of Representatives Meeting Hall",
-      description: "Final reading, technical review of clause amendments, and general vote to establish the administrative safety trust fund for federal medical professionals.",
-      facilitator: "Hon. Tajudeen Abbas (Speaker of the House)"
-    },
-    {
-      id: "evt-4",
-      title: "Committee on Security & Intelligence: Closed-Door Security Operations Briefing",
-      type: "committee",
-      date: "June 18, 2026",
-      rawDate: "2026-06-18",
-      time: "1:00 PM",
-      chamber: "Joint",
-      location: "Chamber Briefing Hall C",
-      description: "Review of technology deployment budgets for national defense coordination and inter-agency border automation platforms.",
-      facilitator: "Senator Aliyu Wamakko (Chairman, Committee on Security)"
-    },
-    {
-      id: "evt-5",
-      title: "Summer Legislative Recess: Constituency Working Period",
-      type: "recess",
-      date: "July 23, 2026",
-      rawDate: "2026-07-23",
-      time: "All Day",
-      chamber: "Joint",
-      location: "All Constituency Off-sites",
-      description: "Official Third Quarter parliamentary recess. During this cycle, lawmakers depart the capital to host localized constituent assemblies and review regional community petitions.",
-      facilitator: "NASS Secretariat of Administration"
-    }
+  // Some records carry dates in the future; leave those out of "recently updated".
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const recentBills = useMemo(
+    () =>
+      bills
+        .filter((b) => (b.lastUpdated || b.dateProposed || "") <= todayISO)
+        .sort((a, b) => (b.lastUpdated || b.dateProposed || "").localeCompare(a.lastUpdated || a.dateProposed || ""))
+        .slice(0, 6),
+    [bills, todayISO]
+  );
+
+  const stageCounts = useMemo(() => {
+    const counts = new Map<LegislativeStage, number>();
+    for (const bill of bills) counts.set(bill.currentStage, (counts.get(bill.currentStage) || 0) + 1);
+    const rows = STAGE_ORDER.map((stage) => ({ stage, count: counts.get(stage) || 0 }));
+    const vetoed = counts.get(LegislativeStage.VETOED) || 0;
+    if (vetoed > 0) rows.push({ stage: LegislativeStage.VETOED, count: vetoed });
+    return rows;
+  }, [bills]);
+  const maxStageCount = Math.max(1, ...stageCounts.map((r) => r.count));
+
+  const senators = legislators.filter((l) => l.chamber === Chamber.SENATE).length;
+  const representatives = legislators.filter((l) => l.chamber === Chamber.HOUSE_OF_REPS).length;
+  const stillBeforeAssembly = bills.filter(
+    (b) => b.currentStage !== LegislativeStage.ASSENT && b.currentStage !== LegislativeStage.VETOED
+  ).length;
+
+  const figures = [
+    { value: stats.totalBills.toLocaleString(), label: "bills being tracked" },
+    { value: stillBeforeAssembly.toLocaleString(), label: "still before the Assembly" },
+    { value: stats.totalPassed.toLocaleString(), label: "signed into law" },
+    { value: `${senators} + ${representatives}`, label: "senators and representatives" },
   ];
 
-  const [calendarEvents] = useState(MOCK_CALENDAR_EVENTS);
-  const [selectedEventType, setSelectedEventType] = useState("all");
-  const [calendarSearch, setCalendarSearch] = useState("");
-
-  const filteredEvents = calendarEvents.filter(event => {
-    const matchesType = selectedEventType === "all" || event.type === selectedEventType;
-    const matchesSearch = event.title.toLowerCase().includes(calendarSearch.toLowerCase()) || 
-                          event.description.toLowerCase().includes(calendarSearch.toLowerCase()) ||
-                          event.location.toLowerCase().includes(calendarSearch.toLowerCase());
-    return matchesType && matchesSearch;
-  });
-
-  // Get top 3 trending bills based on votes counts
-  const trendingBills = [...bills]
-    .sort((a, b) => {
-      const votesA = (a.votesFor || 0) + (a.votesAgainst || 0);
-      const votesB = (b.votesFor || 0) + (b.votesAgainst || 0);
-      return votesB - votesA;
-    })
-    .slice(0, 3);
-
-  // Get top 3 highly engaged legislators
-  const topLegislators = [...legislators]
-    .sort((a, b) => b.engagementScore - a.engagementScore)
-    .slice(0, 3);
-
-  const getPartyBadgeStyle = (party: PoliticalParty) => {
-    switch (party) {
-      case PoliticalParty.APC:
-        return "bg-blue-50 border-blue-200 text-blue-700";
-      case PoliticalParty.PDP:
-        return "bg-red-50 border-red-200 text-red-600";
-      case PoliticalParty.LP:
-        return "bg-emerald-50 border-emerald-200 text-emerald-700";
-      case PoliticalParty.APGA:
-        return "bg-amber-50 border-amber-200 text-amber-700";
-      default:
-        return "bg-slate-50 border-slate-200 text-slate-600";
-    }
-  };
+  const waysToTakePart = [
+    {
+      tab: "watchlist",
+      title: "Follow a bill",
+      body: "Add bills to your watchlist and see where each one has reached at a glance.",
+      action: "Open your watchlist",
+    },
+    {
+      tab: "mps",
+      title: "Write to your representative",
+      body: "Look up your senator or member of the House by name or state, and send them a message.",
+      action: "Find your representative",
+    },
+    {
+      tab: "propose",
+      title: "Suggest a new law",
+      body: "Describe the change you want and choose a member you’d like to sponsor it.",
+      action: "Propose a bill",
+    },
+    {
+      tab: "ai-copilot",
+      title: "Ask a question",
+      body: "Get a plain-language explanation of a bill or of how the Assembly works.",
+      action: "Ask a question",
+    },
+  ];
 
   return (
-    <div className="space-y-12 animate-fade" id="platform-homepage-landing">
-      
-      {/* 1. Hero Spotlight Section - Standalone layout without bounding rounded card container */}
-      <section className="hero-section relative py-4 sm:py-8 lg:py-12" id="hero-welcome-banner" data-astro-cid-xuxui7xi="">
-        <div className="hero-wrap max-w-6xl mx-auto" data-astro-cid-xyrvcziz="">
-          <header className="hero grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center" data-astro-cid-xyrvcziz="">
-            
-            {/* Left Column: Info / Text & Actions */}
-            <div className="info lg:col-span-7 space-y-6" data-astro-cid-xyrvcziz="">
-              <div className="text space-y-4" data-astro-cid-xyrvcziz="">
-                <p className="topper body-l text-blue-700 font-bold uppercase tracking-wider text-xs md:text-sm flex items-center gap-2" data-astro-cid-xyrvcziz="">
-                  <Sparkles className="w-4 h-4 text-blue-600 animate-pulse" />
-                  <b data-astro-cid-xyrvcziz="">10th National Assembly Civic Intelligence</b>
-                </p>
-                <h1 className="display-xxl text-3xl sm:text-4xl lg:text-5xl font-black font-display text-slate-950 tracking-tight leading-[1.18]" data-astro-cid-xyrvcziz="">
-                  <em className="checkmark font-sans font-black not-italic text-blue-600">Simple, transparent</em> legislative tracking for all Nigerians
-                </h1>
-                <div className="body-xl text-slate-600 text-base md:text-lg leading-relaxed font-normal" data-astro-cid-xyrvcziz="">
-                  Plan civic engagement, monitor live bill readings, track lawmaker attendance records, and inspect voting scorecards — all from a single, easy-to-use platform.
-                </div>
-              </div>
+    <div className="space-y-14 sm:space-y-16" id="platform-homepage-landing">
+      {/* Introduction and search */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 pt-2" id="hero-welcome-banner">
+        <div className="lg:col-span-7 space-y-6">
+          <h1 className="font-serif text-[2.4rem] sm:text-5xl leading-[1.08] font-medium tracking-[-0.015em] text-ink">
+            See what the National Assembly is doing, one bill at a time.
+          </h1>
+          <p className="text-lg sm:text-xl leading-relaxed text-ink-2 max-w-[38rem]">
+            Follow bills through the Senate and the House of Representatives, look up the people who
+            represent you, and tell them what you think.
+          </p>
 
-              <div className="button-container space-y-5 pt-2" data-astro-cid-xyrvcziz="">
-                <div className="flex flex-wrap items-center gap-3.5">
-                  <button
-                    onClick={() => onNavigateTab("bills")}
-                    className="primary px-7 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm md:text-base rounded-xl transition shadow-md hover:shadow-lg shadow-blue-900/20 flex items-center gap-2 group cursor-pointer"
-                    id="hero-button"
-                    data-astro-cid-xyrvcziz="true"
-                    role="button"
-                  >
-                    <span>Track Active Bills</span>
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition" />
-                  </button>
-
-                  <button
-                    onClick={() => onNavigateTab("ai-copilot")}
-                    className="px-6 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm md:text-base rounded-xl border border-slate-250 transition flex items-center gap-2 cursor-pointer"
-                    id="hero-secondary-button"
-                  >
-                    <Sparkles className="w-4 h-4 text-blue-600" />
-                    <span>Ask AI Advisor</span>
-                  </button>
-                </div>
-
-                <ul className="styled-list inline type-plain body-m left flex flex-wrap items-center gap-y-2 gap-x-6 text-xs md:text-sm text-slate-600 font-medium">
-                  <li className="li-check-blue flex items-center gap-1.5">
-                    <CheckCircle className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                    <span>100% Free & Open Access</span>
-                  </li>
-                  <li className="li-check-blue flex items-center gap-1.5">
-                    <CheckCircle className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                    <span>Official 10th NASS Hansard Data</span>
-                  </li>
-                  <li className="li-check-blue flex items-center gap-1.5">
-                    <CheckCircle className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                    <span>Direct Lawmaker Accountability</span>
-                  </li>
-                </ul>
-              </div>
-            </div>
-
-            {/* Right Column: Cut-Out Graphic & Visual Showcase */}
-            <div className="cut-out-image lg:col-span-5 relative" data-astro-cid-xyrvcziz="">
-              <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-xl bg-slate-900">
-                <picture data-astro-cid-xyrvcziz="true">
-                  <img
-                    src={billsTrackingImg}
-                    alt="Nigerian National Assembly Bills Tracker"
-                    loading="eager"
-                    decoding="async"
-                    data-astro-cid-xyrvcziz="true"
-                    className="w-full h-auto object-cover max-h-[360px] opacity-90 hover:opacity-100 transition duration-500"
-                  />
-                </picture>
-
-                {/* Overlay live statistics badges */}
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950 via-slate-900/80 to-transparent p-4 md:p-5 pt-10 text-white space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-blue-400 animate-ping" />
-                      <span className="text-xs font-bold uppercase tracking-wider text-blue-300">Live 10th Assembly Sync</span>
-                    </div>
-                    <span className="text-xs font-mono text-slate-300 font-semibold">{stats.totalMPs} Members Mapped</span>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/80 text-center">
-                    <div className="bg-slate-800/60 rounded-lg p-1.5 border border-slate-700/50">
-                      <div className="text-[10px] text-slate-400 font-medium">Active Bills</div>
-                      <div className="text-xs font-black text-white font-mono">{stats.totalBills}</div>
-                    </div>
-                    <div className="bg-slate-800/60 rounded-lg p-1.5 border border-slate-700/50">
-                      <div className="text-[10px] text-slate-400 font-medium">Passed Acts</div>
-                      <div className="text-xs font-black text-blue-400 font-mono">{stats.totalPassed}</div>
-                    </div>
-                    <div className="bg-slate-800/60 rounded-lg p-1.5 border border-slate-700/50">
-                      <div className="text-[10px] text-slate-400 font-medium">Citizen Votes</div>
-                      <div className="text-xs font-black text-sky-400 font-mono">{stats.totalVotes.toLocaleString()}</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Floating verified badge */}
-              <div className="absolute -top-3 -left-3 bg-white border border-slate-200/90 rounded-xl px-3 py-1.5 shadow-md flex items-center gap-2 text-xs font-bold text-slate-800">
-                <ShieldCheck className="w-4 h-4 text-blue-600" />
-                <span>Verified NASS Records</span>
-              </div>
-            </div>
-
-          </header>
-        </div>
-      </section>
-
-      {/* 2. Key Metrics & Statistics Ribbon (Under Hero Section) */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-5 md:p-6 shadow-xs font-sans" id="header-stats-ribbon">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80 hover:border-slate-300 transition" id="stat-bills">
-            <div className="flex items-center gap-2 text-slate-500 text-xs mb-1.5 font-medium">
-              <FileText className="w-4 h-4 text-sky-500" />
-              <span>Monitored Bills</span>
-            </div>
-            <div className="text-xl md:text-2xl font-bold text-slate-900 font-display">
-              {stats.totalBills} <span className="text-xs text-slate-500 font-sans font-normal">Registered</span>
-            </div>
-          </div>
-
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80 hover:border-slate-300 transition" id="stat-passed">
-            <div className="flex items-center gap-2 text-slate-500 text-xs mb-1.5 font-medium">
-              <Percent className="w-4 h-4 text-blue-600 animate-pulse" />
-              <span>Assented Bills</span>
-            </div>
-            <div className="text-xl md:text-2xl font-bold text-blue-600 font-display">
-              {stats.totalPassed} <span className="text-xs text-slate-500 font-sans font-medium">Passed</span>
-            </div>
-          </div>
-
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80 hover:border-slate-300 transition" id="stat-mps">
-            <div className="flex items-center gap-2 text-slate-500 text-xs mb-1.5 font-medium">
-              <Users className="w-4 h-4 text-indigo-500" />
-              <span>Legislators</span>
-            </div>
-            <div className="text-xl md:text-2xl font-bold text-slate-900 font-display">
-              {stats.totalMPs} <span className="text-xs text-slate-500 font-sans font-normal">Active</span>
-            </div>
-          </div>
-
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80 hover:border-slate-300 transition" id="stat-attendance">
-            <div className="flex items-center gap-2 text-slate-500 text-xs mb-1.5 font-medium">
-              <Percent className="w-4 h-4 text-amber-500" />
-              <span>Avg. Attendance</span>
-            </div>
-            <div className="text-xl md:text-2xl font-bold text-slate-900 font-display">
-              {stats.avgAttendance}% <span className="text-xs text-slate-500 font-sans font-normal">Clerk Records</span>
-            </div>
-          </div>
-
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80 hover:border-slate-300 transition col-span-2 md:col-span-1" id="stat-votes">
-            <div className="flex items-center gap-2 text-slate-500 text-xs mb-1.5 font-medium">
-              <Vote className="w-4 h-4 text-rose-500" />
-              <span>Citizen Sentiment</span>
-            </div>
-            <div className="text-xl md:text-2xl font-bold text-slate-900 font-display">
-              {stats.totalVotes.toLocaleString()} <span className="text-xs text-slate-500 font-sans font-normal">Votes Cast</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Monthly Legislative Velocity Trends Line Chart */}
-      <LegislativeTrendsChart bills={bills} />
-
-      {/* Explore Datasets, Infographics and Publications + Our Impact at a Glance Section */}
-      <section className="py-8 sm:py-12 space-y-12" id="explore-publications-and-impact-section">
-        {/* Search & Publications Header */}
-        <div className="max-w-4xl mx-auto text-center space-y-6">
-          <h3 className="text-2xl sm:text-3xl md:text-4xl font-extrabold font-display text-slate-900 tracking-tight">
-            Explore Datasets, Infographics and Publications
-          </h3>
-          
-          <form onSubmit={handleSearchSubmit} className="relative max-w-2xl mx-auto" id="publications-search-form">
-            <div className="flex items-center bg-white border border-slate-300 rounded-full shadow-xs px-4 py-2 hover:border-blue-500 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20 transition">
-              <Search className="w-5 h-5 text-slate-400 shrink-0 ml-1 mr-3" />
-              <input 
-                type="text"
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              runSearch(searchQuery);
+            }}
+            className="space-y-2.5 max-w-[38rem]"
+            role="search"
+            id="publications-search-form"
+          >
+            <label htmlFor="home-search" className="block text-sm font-semibold text-ink">
+              Search bills and members
+            </label>
+            <div className="flex">
+              <input
+                id="home-search"
+                type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="What are you looking for? (e.g. Electoral Act, National Budget, Senator Barau)"
-                aria-label="What are you looking for?"
-                className="w-full bg-transparent text-slate-800 placeholder-slate-400 text-sm md:text-base focus:outline-none font-sans"
+                placeholder="A bill title, bill number or member’s name"
+                className="min-w-0 flex-1 bg-white border border-ink px-3.5 py-3 text-base text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-accent/30 rounded-none"
               />
-              <button 
-                type="submit" 
-                aria-label="Search"
-                className="bg-blue-600 hover:bg-blue-700 text-white p-2 sm:px-5 sm:py-2 rounded-full text-xs font-bold transition shrink-0 flex items-center gap-1.5"
+              <button
+                type="submit"
+                className="shrink-0 bg-ink text-paper px-5 text-base font-semibold hover:bg-accent-strong transition-colors cursor-pointer"
               >
-                <span className="hidden sm:inline">Search</span>
-                <ArrowRight className="w-4 h-4" />
+                Search
               </button>
             </div>
-
-            {/* Quick Keyword Suggestions */}
-            <div className="flex flex-wrap items-center justify-center gap-2 mt-3 text-xs text-slate-500 font-sans">
-              <span className="font-semibold text-slate-600">Trending queries:</span>
-              <button 
-                type="button" 
-                onClick={() => { setSearchQuery("Appropriation Bill"); onNavigateTab("bills"); }} 
-                className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full transition"
-              >
-                2026 Appropriation
-              </button>
-              <button 
-                type="button" 
-                onClick={() => { setSearchQuery("Electoral"); onNavigateTab("bills"); }} 
-                className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full transition"
-              >
-                Electoral Act Reforms
-              </button>
-              <button 
-                type="button" 
-                onClick={() => { onNavigateTab("mps"); }} 
-                className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full transition"
-              >
-                Find My Representative
-              </button>
-              <button 
-                type="button" 
-                onClick={() => { onNavigateTab("budget"); }} 
-                className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full transition"
-              >
-                Budget Datasets
-              </button>
-            </div>
+            <p className="text-sm text-ink-3">
+              Try{" "}
+              {SEARCH_SUGGESTIONS.map((s, i) => (
+                <React.Fragment key={s}>
+                  <button
+                    type="button"
+                    onClick={() => runSearch(s)}
+                    className="text-ink-2 underline decoration-rule underline-offset-[3px] hover:text-accent hover:decoration-accent cursor-pointer"
+                  >
+                    {s}
+                  </button>
+                  {i < SEARCH_SUGGESTIONS.length - 1 ? ", " : ""}
+                </React.Fragment>
+              ))}
+            </p>
           </form>
         </div>
 
-        {/* Separator & Impact at a Glance Subheading */}
-        <div className="pt-4 space-y-8">
-          <div className="text-center">
-            <p className="text-xs sm:text-sm font-bold tracking-widest text-slate-500 uppercase font-sans">
-              our impact at a glance
-            </p>
-          </div>
-
-          {/* 6 Impact Metrics Grid - 2 rows x 3 columns on desktop with side margins */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 max-w-5xl mx-auto px-4 sm:px-8" id="impact-metrics-grid">
-            
-            {/* Metric 1 */}
-            <div className="text-center p-6 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:border-blue-300 transition">
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-display text-slate-900 tracking-tight">
-                24m<span className="text-blue-600 text-3xl font-bold">+</span>
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 font-medium font-sans mt-2">
-                Citizens Reached
-              </p>
-            </div>
-
-            {/* Metric 2 */}
-            <div className="text-center p-6 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:border-blue-300 transition">
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-display text-slate-900 tracking-tight">
-                37
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 font-medium font-sans mt-2">
-                States & FCT
-              </p>
-            </div>
-
-            {/* Metric 3 */}
-            <div className="text-center p-6 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:border-blue-300 transition">
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-display text-slate-900 tracking-tight">
-                134
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 font-medium font-sans mt-2">
-                CSOs Supported
-              </p>
-            </div>
-
-            {/* Metric 4 */}
-            <div className="text-center p-6 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:border-blue-300 transition">
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-display text-slate-900 tracking-tight">
-                469
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 font-medium font-sans mt-2">
-                Lawmakers Tracked
-              </p>
-            </div>
-
-            {/* Metric 5 */}
-            <div className="text-center p-6 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:border-blue-300 transition">
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-display text-slate-900 tracking-tight">
-                850<span className="text-blue-600 text-3xl font-bold">+</span>
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 font-medium font-sans mt-2">
-                Bills & Datasets
-              </p>
-            </div>
-
-            {/* Metric 6 */}
-            <div className="text-center p-6 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:border-blue-300 transition">
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-display text-slate-900 tracking-tight">
-                57
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 font-medium font-sans mt-2">
-                Field Monitors
-              </p>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* "What You Can Do on Parliament Tracker" Feature Highlights Grid (Standalone Layout) */}
-      <section className="py-4 sm:py-8 lg:py-10 space-y-10" id="what-you-can-do-section">
-        <div className="text-center max-w-3xl mx-auto space-y-3">
-          <span className="text-sm font-bold text-blue-600 uppercase tracking-widest block font-sans">
-            What We Do
-          </span>
-          <h2 className="text-3xl md:text-4xl font-black font-display text-slate-900 tracking-tight leading-tight">
-            What You Can Do on <span className="text-blue-600">Parliament Tracker</span>
+        {/* At a glance */}
+        <aside className="lg:col-span-5 lg:border-l lg:border-rule lg:pl-12" aria-labelledby="at-a-glance">
+          <h2 id="at-a-glance" className="text-sm font-semibold text-ink border-b border-ink pb-2">
+            At a glance
           </h2>
-          <p className="text-sm md:text-base text-slate-500 leading-relaxed font-sans max-w-2xl mx-auto">
-            Empowering every citizen with the tools to monitor, participate in, and influence the legislative process — right from your device.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Card 1: Track Bills */}
-          <div 
-            onClick={() => onNavigateTab("bills")}
-            className="group bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm hover:shadow-md hover:border-blue-500/30 transition duration-300 cursor-pointer flex flex-col justify-between"
-            id="whaddo-card-bills"
-          >
-            <div className="space-y-4">
-              <div className="aspect-[16/9] w-full rounded-2xl overflow-hidden bg-slate-50 border border-slate-100">
-                <img 
-                  src={billsTrackingImg} 
-                  alt="Track Bills" 
-                  className="w-full h-full object-cover group-hover:scale-102 transition duration-500"
-                  referrerPolicy="no-referrer"
-                />
+          <dl className="divide-y divide-rule" id="header-stats-ribbon">
+            {figures.map((f) => (
+              <div key={f.label} className="flex items-baseline justify-between gap-4 py-3.5">
+                <dt className="text-base text-ink-2 order-2 text-right">{f.label}</dt>
+                <dd className="font-serif text-3xl font-medium tabular-nums text-ink order-1">{f.value}</dd>
               </div>
-              <div className="space-y-1 px-1">
-                <h3 className="text-lg font-black font-display text-slate-900 group-hover:text-blue-600 transition leading-snug">
-                  Track Bills in Real-Time
-                </h3>
-                <p className="text-xs md:text-sm text-slate-500 leading-relaxed font-sans">
-                  Follow legislation from proposal to passage
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 2: Raise & Sign Petitions */}
-          <div 
-            onClick={() => onNavigateTab("propose")}
-            className="group bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm hover:shadow-md hover:border-blue-500/30 transition duration-300 cursor-pointer flex flex-col justify-between"
-            id="whaddo-card-petitions"
-          >
-            <div className="space-y-4">
-              <div className="aspect-[16/9] w-full rounded-2xl overflow-hidden bg-slate-50 border border-slate-100">
-                <img 
-                  src={civicPetitionsImg} 
-                  alt="Raise & Sign Petitions" 
-                  className="w-full h-full object-cover group-hover:scale-102 transition duration-500"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
-              <div className="space-y-1 px-1">
-                <h3 className="text-lg font-black font-display text-slate-900 group-hover:text-blue-600 transition leading-snug">
-                  Raise & Sign Petitions
-                </h3>
-                <p className="text-xs md:text-sm text-slate-500 leading-relaxed font-sans">
-                  Mobilize public support and demand change
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 3: Legislators */}
-          <div 
-            onClick={() => onNavigateTab("mps")}
-            className="group bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm hover:shadow-md hover:border-blue-500/30 transition duration-300 cursor-pointer flex flex-col justify-between"
-            id="whaddo-card-legislators"
-          >
-            <div className="space-y-4">
-              <div className="aspect-[16/9] w-full rounded-2xl overflow-hidden bg-slate-50 border border-slate-100">
-                <img 
-                  src={legislatorsScoresImg} 
-                  alt="Legislators Profile Finder" 
-                  className="w-full h-full object-cover group-hover:scale-102 transition duration-500"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
-              <div className="space-y-1 px-1">
-                <h3 className="text-lg font-black font-display text-slate-900 group-hover:text-blue-600 transition leading-snug">
-                  Legislators
-                </h3>
-                <p className="text-xs md:text-sm text-slate-500 leading-relaxed font-sans">
-                  Discover detailed profiles of Nigeria's lawmakers
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* See More Call-to-Action Button */}
-        <div className="flex justify-center pt-2">
-          <button
-            onClick={() => onNavigateTab("bills")}
-            className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm rounded-xl transition shadow-lg shadow-blue-600/20 flex items-center gap-2 group cursor-pointer"
-            id="btn-what-you-can-do-seemore"
-          >
-            <span>See More</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition" />
-          </button>
-        </div>
+            ))}
+          </dl>
+        </aside>
       </section>
 
-      {/* 2. Bento Service Navigation Capabilities grid */}
-      <section className="space-y-5" id="bento-navigation-spotlight">
-        <div className="text-center md:text-left">
-          <h2 className="text-xl md:text-2xl font-black font-display text-slate-900 tracking-tight">
-            Comprehensive Accountability Engine
-          </h2>
-          <p className="text-sm text-slate-500 mt-1">Four core modules designed to eliminate transparency barriers and connect you with power.</p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          
-          <div 
-            onClick={() => onNavigateTab("bills")}
-            className="group cursor-pointer p-6 bg-white border border-slate-200 rounded-3xl hover:border-sky-500 transition-all hover:shadow-md flex flex-col justify-between h-64"
-          >
-            <div className="space-y-4">
-              <div className="w-10 h-10 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center border border-sky-100 group-hover:bg-sky-500 group-hover:text-white transition-all">
-                <FileText className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-black text-sm text-slate-900 leading-tight">Legislation Tracker</h3>
-                <p className="text-sm text-slate-500 leading-relaxed mt-1.5 font-sans">
-                  Browse public legislative drafts, check current readings, and review AI summaries highlighting legal implications.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center text-xs font-extrabold text-sky-600 gap-1 mt-4">
-              <span>Launch Tracker</span>
-              <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition" />
-            </div>
-          </div>
-
-          <div 
-            onClick={() => onNavigateTab("mps")}
-            className="group cursor-pointer p-6 bg-white border border-slate-200 rounded-3xl hover:border-blue-500 transition-all hover:shadow-md flex flex-col justify-between h-64"
-          >
-            <div className="space-y-4">
-              <div className="w-10 h-10 bg-blue-50 text-blue-700 rounded-2xl flex items-center justify-center border border-blue-100 group-hover:bg-blue-600 group-hover:text-white transition-all">
-                <Users className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-black text-sm text-slate-900 leading-tight">Senator & MP scorecards</h3>
-                <p className="text-sm text-slate-500 leading-relaxed mt-1.5 font-sans">
-                  Audit attendance rosters, verify bill sponsorship counters, and dispatch verified petitional emails instantly.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center text-xs font-extrabold text-blue-700 gap-1 mt-4">
-              <span>View Roster</span>
-              <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition" />
-            </div>
-          </div>
-
-          <div 
-            onClick={() => onNavigateTab("ai-copilot")}
-            className="group cursor-pointer p-6 bg-white border border-slate-200 rounded-3xl hover:border-indigo-500 transition-all hover:shadow-md flex flex-col justify-between h-64"
-          >
-            <div className="space-y-4">
-              <div className="w-10 h-10 bg-indigo-50 text-indigo-650 rounded-2xl flex items-center justify-center border border-indigo-100 group-hover:bg-indigo-600 group-hover:text-white transition-all">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-black text-sm text-slate-900 leading-tight">NASS AI Copilot</h3>
-                <p className="text-sm text-slate-500 leading-relaxed mt-1.5 font-sans">
-                  Query bills, assess constituency funding distribution, and receive instant policy briefings from Gemini.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center text-xs font-extrabold text-indigo-605 gap-1 mt-4">
-              <span>Consult AI</span>
-              <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition" />
-            </div>
-          </div>
-
-          <div 
-            onClick={() => onNavigateTab("propose")}
-            className="group cursor-pointer p-6 bg-white border border-slate-200 rounded-3xl hover:border-amber-500 transition-all hover:shadow-md flex flex-col justify-between h-64"
-          >
-            <div className="space-y-4">
-              <div className="w-10 h-10 bg-amber-50 text-amber-700 rounded-2xl flex items-center justify-center border border-amber-100 group-hover:bg-amber-600 group-hover:text-white transition-all">
-                <BookOpen className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-black text-sm text-slate-900 leading-tight">Propose Custom Reforms</h3>
-                <p className="text-sm text-slate-500 leading-relaxed mt-1.5 font-sans">
-                  Co-author citizen draft bills, let AI analyze technical feasibility, and share policies for public feedback.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center text-xs font-extrabold text-amber-700 gap-1 mt-4">
-              <span>Propose Draft</span>
-              <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition" />
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* 3. Splitted grid - Trending Active Legislation & Spotlight Legislators */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        
-        {/* Trending Bills Column */}
-        <section className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-5" id="trending-bills-spot">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h3 className="text-base font-black font-display text-slate-900">Trending Active Legislation</h3>
-              <p className="text-xs md:text-sm text-slate-500 mt-0.5">National bills drawing high public debate and rating votes.</p>
-            </div>
-            <button 
+      {/* Recent activity and where bills are */}
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-12">
+        <div className="lg:col-span-2" id="trending-bills-spot">
+          <div className="flex items-baseline justify-between border-t-2 border-ink pt-3">
+            <h2 className="font-serif text-2xl font-semibold text-ink">Recently updated</h2>
+            <button
+              type="button"
               onClick={() => onNavigateTab("bills")}
-              className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-0.5"
+              className="text-sm font-semibold text-accent hover:underline underline-offset-[3px] cursor-pointer"
             >
-              <span>View All</span>
-              <ChevronRight className="w-3.5 h-3.5" />
+              All bills →
             </button>
           </div>
 
-          <div className="divide-y divide-slate-100">
-            {trendingBills.map((bill, index) => {
-              const totalVotes = (bill.votesFor || 0) + (bill.votesAgainst || 0);
-              const forPercentage = totalVotes > 0 ? Math.round((bill.votesFor || 0) / totalVotes * 100) : 50;
-
-              return (
-                <div 
-                  key={bill.id}
+          <ol className="divide-y divide-rule border-b border-rule mt-2">
+            {recentBills.map((bill) => (
+              <li key={bill.id}>
+                <button
+                  type="button"
                   onClick={() => onSelectBill(bill.id)}
-                  className="py-4 first:pt-0 last:pb-0 cursor-pointer group flex items-start gap-4"
+                  className="group w-full text-left py-4 grid grid-cols-1 sm:grid-cols-[1fr_11rem] gap-x-8 gap-y-2 cursor-pointer"
                 >
-                  <div className="w-7 h-7 bg-slate-50 text-slate-450 border rounded-lg flex items-center justify-center font-mono font-bold text-xs shrink-0 mt-0.5 group-hover:bg-blue-50 group-hover:text-blue-600 group-hover:border-blue-200 transition">
-                    0{index + 1}
-                  </div>
-
-                  <div className="flex-1 min-w-0 space-y-2">
-                    <div className="flex items-center justify-between text-[10px] text-slate-400">
-                      <span className="font-mono bg-slate-50 border px-1.5 py-0.5 rounded text-slate-500 font-semibold">{bill.billNumber}</span>
-                      <span className="font-bold tracking-wider uppercase text-[9px]">{bill.category}</span>
-                    </div>
-
-                    <h4 className="text-xs font-bold text-slate-800 leading-semibold group-hover:text-blue-600 transition truncate">
+                  <div className="min-w-0">
+                    <p className="text-xs text-ink-3">
+                      <span className="font-mono text-ink-2">{bill.billNumber}</span>
+                      <span className="mx-1.5">·</span>
+                      {bill.chamberOfOrigin === Chamber.SENATE ? "Senate" : "House of Representatives"}
+                    </p>
+                    <h3 className="mt-1 text-[17px] font-semibold leading-snug text-ink group-hover:text-accent group-hover:underline underline-offset-[3px] decoration-1">
                       {bill.title}
-                    </h4>
-
-                    {/* Simulating public sentiment split bar */}
-                    <div className="flex items-center gap-3 text-[10px] text-slate-500 font-sans">
-                      <div className="flex-1 bg-slate-100 h-1.5 rounded-full overflow-hidden flex">
-                        <div className="bg-blue-500 h-full" style={{ width: `${forPercentage}%` }} />
-                        <div className="bg-rose-450 h-full" style={{ width: `${100 - forPercentage}%` }} />
-                      </div>
-                      <span className="shrink-0 font-medium select-none flex items-center gap-1">
-                        <Vote className="w-3.5 h-3.5 text-slate-405" />
-                        <strong>{totalVotes}</strong> votes ({forPercentage}% For)
-                      </span>
-                    </div>
+                    </h3>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Highest Engaged Legislators Column */}
-        <section className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-5" id="top-legislators-spot">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h3 className="text-base font-black font-display text-slate-900">Highly Engaged Lawmakers</h3>
-              <p className="text-xs md:text-sm text-slate-500 mt-0.5">Top performing representatives based on active engagement indexes.</p>
-            </div>
-            <button 
-              onClick={() => onNavigateTab("mps")}
-              className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-0.5"
-            >
-              <span>View All</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="divide-y divide-slate-100">
-            {topLegislators.map((leg) => {
-              const badgeStyle = getPartyBadgeStyle(leg.party);
-              return (
-                <div 
-                  key={leg.id}
-                  onClick={() => onSelectLegislator(leg.id)}
-                  className="py-4 first:pt-0 last:pb-0 cursor-pointer group flex items-center justify-between gap-4"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    {/* Circle avatar placeholder */}
-                    <div className="w-10 h-10 rounded-full bg-slate-50 border border-slate-200 font-display font-black text-slate-500 flex items-center justify-center text-sm shrink-0 uppercase group-hover:bg-blue-50 group-hover:text-blue-600 group-hover:border-blue-200 transition-all">
-                      {leg.name.split(" ").pop()?.substring(0, 2)}
-                    </div>
-
-                    <div className="min-w-0">
-                      <h4 className="text-xs font-bold text-slate-800 leading-snug truncate group-hover:text-blue-600 transition">
-                        {leg.title} {leg.name}
-                      </h4>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border uppercase ${badgeStyle}`}>
-                          {leg.party}
-                        </span>
-                        <span className="text-[10px] text-slate-400 truncate max-w-[130px] md:max-w-none">
-                          {leg.constituency}
-                        </span>
-                      </div>
-                    </div>
+                  <div className="sm:pt-5">
+                    <p className="text-sm text-ink-2">
+                      {stageLabel(bill.currentStage)}
+                      <span className="text-ink-3"> · {formatDate(bill.lastUpdated || bill.dateProposed)}</span>
+                    </p>
+                    <StageTrack stage={bill.currentStage} className="mt-1.5 max-w-[11rem]" />
                   </div>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
 
-                  {/* Leader Index score indicator */}
-                  <div className="text-right shrink-0">
-                    <div className="text-[10px] text-slate-400 font-bold uppercase">Index Score</div>
-                    <div className="text-sm font-black font-mono text-slate-800 mt-0.5 flex items-center justify-end gap-1">
-                      <Award className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                      <span>{leg.engagementScore}</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-      </div>
-
-      {/* Legislative Calendar View Section */}
-      <section className="space-y-6" id="legislative-calendar-view">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-150/70 pb-5">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-100 text-[11px] font-bold tracking-tight uppercase">
-              <Calendar className="w-3.5 h-3.5 text-blue-600" />
-              <span>Official Schedule</span>
-            </div>
-            <h2 className="text-xl md:text-2xl font-black font-display text-slate-900 tracking-tight">
-              Tenth Assembly Legislative Calendar
+        <aside id="stage-breakdown" aria-labelledby="where-bills-are">
+          <div className="border-t-2 border-ink pt-3">
+            <h2 id="where-bills-are" className="font-serif text-2xl font-semibold text-ink">
+              Where bills are now
             </h2>
-            <p className="text-xs md:text-sm text-slate-550 leading-relaxed font-sans">
-              Keep track of live plenary sessions, public committee hearings, and recess dates. Data is dynamically matched from our official Assembly register.
-            </p>
           </div>
-          
-          <div className="flex flex-col sm:flex-row gap-2 shrink-0">
-            {/* Calendar Search */}
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search schedule events..."
-                value={calendarSearch}
-                onChange={(e) => setCalendarSearch(e.target.value)}
-                className="pl-9 pr-4 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 max-w-full sm:w-56 transition font-medium"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Filters Row */}
-        <div className="flex flex-wrap items-center gap-2" id="calendar-event-filters">
-          {[
-            { id: "all", label: "All Events" },
-            { id: "plenary", label: "Plenary Sessions" },
-            { id: "committee", label: "Committee Hearings" },
-            { id: "recess", label: "Assembly Recesses" },
-          ].map((type) => {
-            const isSelected = selectedEventType === type.id;
-            return (
-              <button
-                key={type.id}
-                onClick={() => setSelectedEventType(type.id)}
-                className={`px-3.5 py-1.5 text-xs font-bold rounded-xl border transition-all cursor-pointer ${
-                  isSelected
-                    ? "bg-slate-900 text-white border-slate-900 shadow-sm"
-                    : "bg-slate-50 text-slate-600 border-slate-205 hover:bg-slate-100 hover:text-slate-800"
-                }`}
-              >
-                {type.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Calendar Events List */}
-        <div className="space-y-4" id="calendar-events-list">
-          {filteredEvents.length === 0 ? (
-            <div className="text-center py-12 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
-              <Calendar className="w-8 h-8 text-slate-350 mx-auto mb-2" />
-              <p className="text-xs font-bold text-slate-550">No schedule events found</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Try widening your search terms or selecting another event category.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-              {filteredEvents.map((event) => {
-                let badgeAndColorTheme = {
-                  bgColor: "bg-indigo-50",
-                  textColor: "text-indigo-700",
-                  borderColor: "border-indigo-150",
-                  hoverBorder: "hover:border-indigo-400/80",
-                  dotColor: "bg-indigo-500",
-                  label: "Plenary Session"
-                };
-
-                if (event.type === "committee") {
-                  badgeAndColorTheme = {
-                    bgColor: "bg-sky-50",
-                    textColor: "text-sky-700",
-                    borderColor: "border-sky-150",
-                    hoverBorder: "hover:border-sky-400/80",
-                    dotColor: "bg-sky-500",
-                    label: "Committee Hearing"
-                  };
-                } else if (event.type === "recess") {
-                  badgeAndColorTheme = {
-                    bgColor: "bg-amber-50",
-                    textColor: "text-amber-700",
-                    borderColor: "border-amber-150",
-                    hoverBorder: "hover:border-amber-400/80",
-                    dotColor: "bg-amber-500",
-                    label: "Legislative Recess"
-                  };
-                }
-
-                return (
+          <dl className="mt-3 space-y-2.5">
+            {stageCounts.map(({ stage, count }) => (
+              <div key={stage}>
+                <div className="flex items-baseline justify-between text-sm">
+                  <dt className="text-ink-2">{stageLabel(stage)}</dt>
+                  <dd className="tabular-nums font-semibold text-ink">{count.toLocaleString()}</dd>
+                </div>
+                <div className="mt-1 h-1.5 bg-paper-2">
                   <div
-                    key={event.id}
-                    className={`p-5 rounded-2xl bg-white border border-slate-200/90 transition duration-150 hover:shadow-xs ${badgeAndColorTheme.hoverBorder} flex flex-col justify-between sm:flex-row gap-4 items-start`}
-                  >
-                    {/* Date Block */}
-                    <div className="flex sm:flex-col items-center sm:items-start gap-2 shrink-0 sm:w-28 border-b sm:border-b-0 sm:border-r border-slate-100 pb-3 sm:pb-0 sm:pr-4">
-                      <span className="font-mono text-xs font-black text-slate-850 uppercase tracking-tight">
-                        {event.date}
-                      </span>
-                      <div className="flex items-center gap-1.5 sm:mt-1">
-                        <span className={`w-2 h-2 rounded-full ${badgeAndColorTheme.dotColor}`} />
-                        <span className={`text-[10px] font-bold uppercase tracking-wider ${badgeAndColorTheme.textColor}`}>
-                          {badgeAndColorTheme.label}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Detailed Info */}
-                    <div className="flex-1 space-y-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] bg-slate-50 border border-slate-150 px-1.5 py-0.5 rounded text-slate-550 font-bold uppercase select-none">
-                          {event.chamber} Assembly
-                        </span>
-                      </div>
-                      
-                      <h3 className="text-sm font-black font-display text-slate-900 leading-tight">
-                        {event.title}
-                      </h3>
-                      
-                      <p className="text-xs text-slate-500 leading-relaxed font-sans">
-                        {event.description}
-                      </p>
-
-                      <div className="pt-2 flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-slate-450 border-t border-slate-100/60 mt-2">
-                        <span className="flex items-center gap-1 font-medium text-slate-600">
-                          <Clock className="w-3.5 h-3.5 text-slate-400" />
-                          {event.time}
-                        </span>
-                        <span className="flex items-center gap-1 font-medium text-slate-600">
-                          <MapPin className="w-3.5 h-3.5 text-slate-405 shrink-0" />
-                          <span className="truncate max-w-[180px] md:max-w-none">{event.location}</span>
-                        </span>
-                      </div>
-
-                      {event.facilitator && (
-                        <p className="text-[10px] text-slate-450 italic mt-1.5 font-sans">
-                          Led by: <span className="font-semibold text-slate-600">{event.facilitator}</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 4. "How Co-Design Policy Works" - The Public Journey timeline (Standalone Section) */}
-      <section className="py-6 sm:py-10 space-y-8" id="citizen-journey-section">
-        <div className="text-center max-w-2xl mx-auto space-y-2">
-          <span className="text-xs font-extrabold text-blue-700 bg-blue-50 border border-blue-100 px-3.5 py-1 rounded-full uppercase tracking-wider">
-            Citizen Co-Design Flow
-          </span>
-          <h2 className="text-xl md:text-3xl font-black font-display text-slate-950 tracking-tight">
-            How Parliament Tracker Connects You
-          </h2>
-          <p className="text-sm md:text-base text-slate-500 leading-relaxed font-sans">
-            Bridge the representation gap by advancing through our active civic engagement modules stage-by-stage.
+                    className={`h-full ${
+                      stage === LegislativeStage.ASSENT
+                        ? "bg-accent"
+                        : stage === LegislativeStage.VETOED
+                        ? "bg-alert"
+                        : "bg-ink-3"
+                    }`}
+                    style={{ width: `${(count / maxStageCount) * 100}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-5 text-sm leading-relaxed text-ink-3">
+            A bill is read in each chamber, examined by a committee, read a third time, reconciled between
+            the Senate and the House, and then sent to the President for assent.
           </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-2">
-          
-          <div className="space-y-3 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition">
-            <div className="w-9 h-9 rounded-xl bg-slate-900 text-white font-black font-mono flex items-center justify-center text-sm shadow-xs">
-              1
-            </div>
-            <h4 className="font-extrabold text-slate-900 text-base">Monitor Plenary</h4>
-            <p className="text-xs md:text-sm text-slate-500 leading-relaxed font-sans">
-              Discover recently introduced bills from constitutional amendments to economic policies, translating complex legal drafting.
-            </p>
-          </div>
-
-          <div className="space-y-3 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-black font-mono flex items-center justify-center text-sm shadow-xs">
-              2
-            </div>
-            <h4 className="font-extrabold text-slate-900 text-base">Express Sentiment</h4>
-            <p className="text-xs md:text-sm text-slate-500 leading-relaxed font-sans">
-              Cast your simulated vote (Yea/Nay) and write verified reviews to document public sentiment scores for representatives.
-            </p>
-          </div>
-
-          <div className="space-y-3 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition">
-            <div className="w-9 h-9 rounded-xl bg-slate-900 text-white font-black font-mono flex items-center justify-center text-sm shadow-xs">
-              3
-            </div>
-            <h4 className="font-extrabold text-slate-900 text-base">Direct Contact</h4>
-            <p className="text-xs md:text-sm text-slate-500 leading-relaxed font-sans">
-              Write professional petitions to the sponsor or your local MP. Your letter generates automatic email alerts instantly.
-            </p>
-          </div>
-
-          <div className="space-y-3 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-black font-mono flex items-center justify-center text-sm shadow-xs">
-              4
-            </div>
-            <h4 className="font-extrabold text-slate-900 text-base">Draft Reforms</h4>
-            <p className="text-xs md:text-sm text-slate-500 leading-relaxed font-sans">
-              Formulate your own ideas, get instant Gemini legal alignment feedback, and gather support from civic society.
-            </p>
-          </div>
-
-        </div>
+        </aside>
       </section>
 
+      {/* Ways to take part */}
+      <section aria-labelledby="take-part" id="bento-navigation-spotlight">
+        <div className="border-t-2 border-ink pt-3">
+          <h2 id="take-part" className="font-serif text-2xl font-semibold text-ink">
+            Take part
+          </h2>
+        </div>
+        <ul className="mt-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-10">
+          {waysToTakePart.map((item) => (
+            <li key={item.tab} className="border-b border-rule lg:border-b-0">
+              <button
+                type="button"
+                onClick={() => onNavigateTab(item.tab)}
+                className="group w-full h-full text-left py-5 cursor-pointer flex flex-col items-start justify-start"
+              >
+                <h3 className="font-serif text-xl font-semibold leading-snug text-ink group-hover:text-accent">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{item.body}</p>
+                <span className="mt-3 inline-block text-sm font-semibold text-accent group-hover:underline underline-offset-[3px]">
+                  {item.action} →
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

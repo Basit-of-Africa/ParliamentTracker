@@ -4,9 +4,9 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { motion } from "motion/react";
-import { Search, Filter, ShieldCheck, Milestone, Calendar, ArrowUpRight, HelpCircle, Bookmark, Mail, Bell, Check, Trash2, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
+import { Search, Bookmark, AlertCircle } from "lucide-react";
 import { Bill, Chamber, BillCategory, LegislativeStage } from "../types";
+import { StageTrack, formatDate, stageLabel } from "./StageTrack";
 
 interface BillsListProps {
   bills: Bill[];
@@ -15,6 +15,8 @@ interface BillsListProps {
   bookmarkedIds?: string[];
   onToggleBookmark?: (billId: string) => void;
   emptyStateText?: string;
+  /** Pre-fills the search box, e.g. when arriving from the homepage search. */
+  initialSearch?: string;
 }
 
 export default function BillsList({
@@ -24,8 +26,10 @@ export default function BillsList({
   bookmarkedIds = [],
   onToggleBookmark,
   emptyStateText,
+  initialSearch = "",
 }: BillsListProps) {
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest" | "number">("newest");
   
   // Pagination States & Settings
   const ITEMS_PER_PAGE = 12;
@@ -105,26 +109,6 @@ export default function BillsList({
   const [selectedCategory, setSelectedCategory] = useState<"All" | BillCategory>("All");
   const [selectedStage, setSelectedStage] = useState<"All" | "Active" | "Signed" | "Draft">("All");
 
-  const getStageColorClass = (stage: LegislativeStage) => {
-    switch (stage) {
-      case LegislativeStage.ASSENT:
-        return "bg-blue-100 text-blue-800 border-blue-200";
-      case LegislativeStage.VETOED:
-        return "bg-rose-100 text-rose-800 border-rose-200";
-      case LegislativeStage.FIRST_READING:
-      case LegislativeStage.SECOND_READING:
-        return "bg-sky-100 text-sky-800 border-sky-200";
-      default:
-        return "bg-amber-100 text-amber-800 border-amber-200";
-    }
-  };
-
-  const getChamberStyleClass = (chamber: Chamber) => {
-    return chamber === Chamber.SENATE
-      ? "text-rose-500 bg-rose-50 border-rose-100"
-      : "text-blue-600 bg-blue-50 border-blue-100";
-  };
-
   // Filter bills
   const filteredBills = bills.filter((bill) => {
     const matchesSearch =
@@ -150,10 +134,20 @@ export default function BillsList({
     return matchesSearch && matchesChamber && matchesCategory && matchesStage;
   });
 
-  // Reset page when search or filters change
+  const billNumberValue = (n: string) => parseInt(n.replace(/\D+/g, ""), 10) || 0;
+  filteredBills.sort((a, b) => {
+    if (sortOrder === "number") {
+      return a.billNumber.localeCompare(b.billNumber, undefined, { numeric: true });
+    }
+    const byDate = (b.dateProposed || "").localeCompare(a.dateProposed || "");
+    const order = byDate !== 0 ? byDate : billNumberValue(b.billNumber) - billNumberValue(a.billNumber);
+    return sortOrder === "newest" ? order : -order;
+  });
+
+  // Reset page when search, filters or sort change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedChamber, selectedCategory, selectedStage]);
+  }, [searchQuery, selectedChamber, selectedCategory, selectedStage, sortOrder]);
 
   const totalItems = filteredBills.length;
   const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE);
@@ -179,91 +173,56 @@ export default function BillsList({
     return pages;
   };
 
+  const selectClass =
+    "w-full sm:w-auto min-w-0 bg-white border border-rule px-2.5 py-2 text-sm text-ink focus:outline-none focus:border-ink cursor-pointer rounded-none";
+
   return (
-    <div className="space-y-6" id="bills-dashboard">
-      {/* Legislative Sync Banner */}
-      <div className="bg-gradient-to-r from-blue-950 via-slate-900 to-indigo-950 text-white rounded-3xl p-5 border border-blue-900/40 relative overflow-hidden" id="plac-sync-banner">
-        <div className="absolute top-0 right-0 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl -mr-12 -mt-12 pointer-events-none" />
-        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="inline-block px-2 py-0.5 bg-blue-600 border border-blue-500 rounded text-[9px] font-black uppercase tracking-widest text-blue-100">
-                Official Data Alignment
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-              <span className="text-[10px] text-slate-350 font-bold uppercase tracking-wider">National Assembly</span>
-            </div>
-            <h3 className="text-base md:text-lg font-black font-display tracking-tight text-white">
-              Tenth Assembly Bill Registry
-            </h3>
-            <p className="text-xs text-slate-300 max-w-xl font-medium leading-relaxed">
-              All legislative bills in our tracking index are aligned with the official National Assembly registries. Explore further details, gazette indexes, and detailed legislative documents from the live parliament catalog.
-            </p>
-          </div>
-          <a
-            href="https://nass.gov.ng/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 shadow-md shadow-blue-500/10 cursor-pointer self-start sm:self-auto transition shrink-0"
-            id="plac-main-source-btn"
-          >
-            <span>Visit Parliament Portal</span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-white" />
-          </a>
+    <div className="space-y-8" id="bills-dashboard">
+      {/* Page heading */}
+      <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-4xl font-medium tracking-[-0.01em] text-ink">Bills</h1>
+          <p className="mt-2 text-base text-ink-2 max-w-2xl">
+            Bills in the Senate and the House of Representatives, with the stage each one has reached.
+          </p>
         </div>
-      </div>
+        <a
+          href="https://nass.gov.ng/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-sm font-semibold text-accent hover:underline underline-offset-[3px] shrink-0"
+          id="plac-main-source-btn"
+        >
+          Official records at nass.gov.ng ↗
+        </a>
+      </header>
 
-      {/* Search and Filters Hub */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
-        <div className="flex flex-col md:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
-            <input
-              type="text"
-              id="search-bills"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by Bill Title, Number (e.g. SB 421), Sponsor, or keywords..."
-              className="w-full pl-11 pr-4 py-3 bg-slate-50 text-slate-900 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition"
-            />
-          </div>
-          
-          <button 
-            onClick={onNavigateToPropose}
-            className="px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition flex items-center justify-center gap-2 text-sm shadow-sm"
-            id="btn-trigger-propose"
-          >
-            <ShieldCheck className="w-4.5 h-4.5" />
-            <span>Propose Citizen Bill</span>
-          </button>
+      {/* Search, filters and sort */}
+      <div className="space-y-3">
+        <label htmlFor="search-bills" className="sr-only">
+          Search bills
+        </label>
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3 w-4.5 h-4.5" aria-hidden="true" />
+          <input
+            type="search"
+            id="search-bills"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Title, bill number (e.g. SB 421), sponsor or keyword"
+            className="w-full pl-10 pr-4 py-3 bg-white text-ink text-base border border-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-accent/30 rounded-none"
+          />
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 text-sm">
-          <div className="flex items-center gap-1.5 text-slate-400">
-            <Filter className="w-4 h-4" />
-            <span className="font-medium">Filter By:</span>
-          </div>
-
-          {/* Chamber Filter */}
-          <select
-            id="filter-chamber"
-            value={selectedChamber}
-            onChange={(e) => setSelectedChamber(e.target.value as any)}
-            className="px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500"
-          >
-            <option value="All">All Chambers</option>
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+          <select id="filter-chamber" aria-label="Chamber" value={selectedChamber} onChange={(e) => setSelectedChamber(e.target.value as any)} className={selectClass}>
+            <option value="All">Both chambers</option>
             <option value={Chamber.SENATE}>Senate</option>
             <option value={Chamber.HOUSE_OF_REPS}>House of Representatives</option>
           </select>
 
-          {/* Category Filter */}
-          <select
-            id="filter-category"
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value as any)}
-            className="px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500"
-          >
-            <option value="All">All Categories</option>
+          <select id="filter-category" aria-label="Subject" value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value as any)} className={selectClass}>
+            <option value="All">All subjects</option>
             {Object.values(BillCategory).map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
@@ -271,426 +230,293 @@ export default function BillsList({
             ))}
           </select>
 
-          {/* Status Filter */}
-          <select
-            id="filter-stage"
-            value={selectedStage}
-            onChange={(e) => setSelectedStage(e.target.value as any)}
-            className="px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500"
-          >
-            <option value="All">All Statuses</option>
-            <option value="Active">Under Debate (Active)</option>
-            <option value="Signed">Passed Into Law (Signed)</option>
-            <option value="Draft">Citizen Drafts</option>
+          <select id="filter-stage" aria-label="Status" value={selectedStage} onChange={(e) => setSelectedStage(e.target.value as any)} className={selectClass}>
+            <option value="All">Any status</option>
+            <option value="Active">Still before the Assembly</option>
+            <option value="Signed">Signed into law</option>
+            <option value="Draft">Citizen proposals</option>
           </select>
 
-          {sortedResultsCount(filteredBills.length)}
-        </div>
-      </div>
+          <select id="sort-bills" aria-label="Sort order" value={sortOrder} onChange={(e) => setSortOrder(e.target.value as any)} className={selectClass}>
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="number">Bill number</option>
+          </select>
 
-      {/* Watchlist Digest Subscription Station */}
-      <div 
-        className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm space-y-4 transition-all duration-300" 
-        id="watchlist-digest-station"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className={`p-2 rounded-xl shrink-0 ${activeDigest ? "bg-blue-50 text-blue-600" : "bg-slate-50 text-slate-500"}`}>
-              {activeDigest ? <Bell className="w-5 h-5 animate-bounce" /> : <Mail className="w-5 h-5" />}
-            </div>
-            <div>
-              <h3 className="text-sm font-extrabold text-slate-900 tracking-tight font-display flex flex-wrap items-center gap-2">
-                <span>Weekly Watchlist Digest</span>
-                {activeDigest && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-blue-50 border border-blue-200/50 text-[9px] font-extrabold uppercase tracking-wide rounded-md">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                    <span>Active Subscription</span>
-                  </span>
-                )}
-              </h3>
-              <p className="text-xs text-slate-550 font-semibold mt-0.5">
-                {activeDigest 
-                  ? `Receiving weekly briefings for ${activeDigest.billIds.length} tracked bills at ${activeDigest.email}`
-                  : "Get clerk reports, reading timetables, and citizen opinions directly in your inbox."
-                }
-              </p>
-            </div>
-          </div>
-          
-          <button
-            onClick={handleTogglePanel}
-            className="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-205 text-slate-755 font-bold text-xs rounded-xl flex items-center justify-center gap-1 transition cursor-pointer self-stretch sm:self-auto shrink-0"
-            id="toggle-digest-setup-btn"
-          >
-            <span>{isDigestPanelOpen ? "Close Setup" : activeDigest ? "Manage Settings" : "Configure Digests"}</span>
-            {isDigestPanelOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-          </button>
-        </div>
-
-        {/* Success Alert */}
-        {showSuccessToast && (
-          <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3.5 flex items-center gap-3 text-blue-950 animate-fade-in" id="subscription-success-alert">
-            <Check className="w-4.5 h-4.5 text-blue-600 shrink-0" />
-            <div className="text-xs font-semibold">
-              <span className="font-bold text-blue-800">Digest Subscription Saved!</span> Your alerts are scheduled and will be delivered to <strong className="font-bold">{activeDigest?.email}</strong>.
-            </div>
-          </div>
-        )}
-
-        {isDigestPanelOpen && (
-          <div className="pt-4 border-t border-slate-100 space-y-4 animate-fade-in" id="digest-setup-panel">
-            {watchlistedBills.length === 0 ? (
-              <div className="bg-slate-50/50 rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs">
-                <Bookmark className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                <h4 className="font-extrabold text-slate-800">Your Watchlist is Empty</h4>
-                <p className="text-slate-500 mt-1 max-w-sm mx-auto">
-                  To receive email updates, please add legislative bills to your watchlist first using the bookmark (🔖) buttons on the cards below.
-                </p>
-              </div>
+          <span className="col-span-2 text-sm text-ink-3 sm:ml-auto">
+            {totalItems === 0 ? (
+              "No bills found"
             ) : (
-              <form onSubmit={handleSubscribeSubmit} className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
-                  
-                  {/* Email Input Column */}
-                  <div className="md:col-span-1 space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block" htmlFor="sub-email">
-                      Notification Email
+              <>
+                Showing <span className="tabular-nums text-ink">{startIndex + 1}–{endIndex}</span> of{" "}
+                <span className="tabular-nums text-ink">{totalItems.toLocaleString()}</span>
+              </>
+            )}
+          </span>
+        </div>
+
+        {/* Watchlist digest (secondary) */}
+        <div className="text-sm text-ink-2" id="watchlist-digest-station">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {activeDigest ? (
+              <span>
+                Weekly summary of {activeDigest.billIds.length} watched {activeDigest.billIds.length === 1 ? "bill" : "bills"} for{" "}
+                <span className="text-ink">{activeDigest.email}</span>
+              </span>
+            ) : (
+              <span>Want a weekly summary of the bills you watch?</span>
+            )}
+            <button
+              type="button"
+              onClick={handleTogglePanel}
+              className="font-semibold text-accent hover:underline underline-offset-[3px] cursor-pointer"
+              id="toggle-digest-setup-btn"
+              aria-expanded={isDigestPanelOpen}
+            >
+              {isDigestPanelOpen ? "Close" : activeDigest ? "Change" : "Set up email summary"}
+            </button>
+            <button
+              type="button"
+              onClick={onNavigateToPropose}
+              className="font-semibold text-accent hover:underline underline-offset-[3px] cursor-pointer sm:ml-auto"
+              id="btn-trigger-propose"
+            >
+              Propose a bill →
+            </button>
+          </div>
+
+          {showSuccessToast && (
+            <p className="mt-2 text-ink" id="subscription-success-alert" role="status">
+              Saved on this device. Email sending isn’t switched on yet, so no messages will arrive for now.
+            </p>
+          )}
+
+          {isDigestPanelOpen && (
+            <div className="mt-3 border border-rule bg-white p-4 sm:p-5" id="digest-setup-panel">
+              {watchlistedBills.length === 0 ? (
+                <p className="text-ink-2">
+                  Your watchlist is empty. Use <Bookmark className="inline w-3.5 h-3.5 -mt-0.5" aria-hidden="true" /> Watch
+                  on any bill below to add it, then come back here.
+                </p>
+              ) : (
+                <form onSubmit={handleSubscribeSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div className="space-y-1.5">
+                    <label className="block font-semibold text-ink" htmlFor="sub-email">
+                      Email address
                     </label>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
-                      <input
-                        type="email"
-                        id="sub-email"
-                        required
-                        value={emailInput}
-                        onChange={(e) => {
-                          setEmailInput(e.target.value);
-                          if (errorMsg) setErrorMsg("");
-                        }}
-                        placeholder="e.g. name@domain.com"
-                        className="w-full pl-9 pr-4 py-2.5 bg-slate-50 text-slate-900 border border-slate-200 rounded-xl text-xs font-medium focus:ring-1 focus:ring-blue-500 focus:outline-none transition shrink-0"
-                      />
-                    </div>
+                    <input
+                      type="email"
+                      id="sub-email"
+                      required
+                      value={emailInput}
+                      onChange={(e) => {
+                        setEmailInput(e.target.value);
+                        if (errorMsg) setErrorMsg("");
+                      }}
+                      placeholder="name@example.com"
+                      className="w-full bg-white border border-rule px-3 py-2 text-ink focus:outline-none focus:border-ink rounded-none"
+                    />
                     {errorMsg && (
-                      <p className="text-[11px] font-bold text-rose-600 flex items-center gap-1">
-                        <AlertCircle className="w-3.5 h-3.5" />
-                        <span>{errorMsg}</span>
+                      <p className="text-alert flex items-center gap-1">
+                        <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                        {errorMsg}
                       </p>
                     )}
+                    <p className="text-xs text-ink-3 pt-1">
+                      Saved on this device only. Email sending isn’t switched on yet.
+                    </p>
                   </div>
 
-                  {/* Bill Chooser Column */}
-                  <div className="md:col-span-2 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
-                        Toggle Tracked Bills ({subSelectedIds.length} of {watchlistedBills.length})
-                      </label>
-                      <div className="flex items-center gap-2 text-[10px]">
-                        <button
-                          type="button"
-                          onClick={handleSelectAll}
-                          className="text-blue-600 hover:text-blue-700 font-bold cursor-pointer"
-                        >
-                          Select All
+                  <fieldset className="md:col-span-2 space-y-1.5">
+                    <legend className="flex w-full items-center justify-between font-semibold text-ink">
+                      <span>
+                        Bills to include ({subSelectedIds.length} of {watchlistedBills.length})
+                      </span>
+                      <span className="font-normal text-xs space-x-3">
+                        <button type="button" onClick={handleSelectAll} className="text-accent hover:underline cursor-pointer">
+                          All
                         </button>
-                        <span className="text-slate-300">|</span>
-                        <button
-                          type="button"
-                          onClick={handleSelectNone}
-                          className="text-slate-500 hover:text-slate-700 font-bold cursor-pointer"
-                        >
-                          Clear
+                        <button type="button" onClick={handleSelectNone} className="text-ink-2 hover:underline cursor-pointer">
+                          None
                         </button>
-                      </div>
+                      </span>
+                    </legend>
+                    <div className="max-h-44 overflow-y-auto border-y border-rule divide-y divide-rule" id="sub-bills-checkboxes">
+                      {watchlistedBills.map((b) => (
+                        <label key={b.id} className="flex items-start gap-2.5 py-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={subSelectedIds.includes(b.id)}
+                            onChange={() => handleToggleBillSelect(b.id)}
+                            className="mt-1 accent-accent"
+                          />
+                          <span className="leading-snug">
+                            <span className="font-mono text-xs text-ink-3 mr-2">{b.billNumber}</span>
+                            <span className="text-ink">{b.title}</span>
+                          </span>
+                        </label>
+                      ))}
                     </div>
-
-                    <div className="max-h-44 overflow-y-auto border border-slate-100 rounded-xl bg-slate-50/50 p-2 space-y-1.5" id="sub-bills-checkboxes">
-                      {watchlistedBills.map((b) => {
-                        const isChecked = subSelectedIds.includes(b.id);
-                        return (
-                          <div
-                            key={b.id}
-                            onClick={() => handleToggleBillSelect(b.id)}
-                            className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-left cursor-pointer transition duration-150 ${
-                              isChecked 
-                                ? "bg-white border-blue-200/80 shadow-sm"
-                                : "bg-transparent border-transparent hover:bg-slate-100"
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={() => {}} // Swallowed since parent handles click
-                              className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                            />
-                            <div className="text-xs leading-tight">
-                              <span className="font-mono font-bold text-slate-400 block text-[9px] uppercase">
-                                {b.billNumber}
-                              </span>
-                              <span className="font-bold text-slate-800 line-clamp-1 mt-0.5">
-                                {b.title}
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Form Buttons */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-t border-slate-100 pt-3.5 gap-3">
-                  <p className="text-[10px] text-slate-400 font-medium max-w-sm leading-relaxed">
-                    Digests are safe &amp; compiled locally. Automated newsletters arrive weekly reporting committee referrals, public hearings, and third-reading outcomes.
-                  </p>
-                  
-                  <div className="flex items-center gap-2 self-stretch sm:self-auto">
-                    {activeDigest && (
+                    <div className="flex items-center justify-end gap-4 pt-2">
+                      {activeDigest && (
+                        <button type="button" onClick={handleUnsubscribe} className="text-alert hover:underline cursor-pointer" id="btn-remove-digest">
+                          Turn off
+                        </button>
+                      )}
                       <button
-                        type="button"
-                        onClick={handleUnsubscribe}
-                        className="flex-1 sm:flex-initial px-4 py-2 hover:bg-rose-50 border border-slate-205 text-rose-600 hover:text-rose-700 font-extrabold text-xs rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
-                        id="btn-remove-digest"
+                        type="submit"
+                        className="bg-ink text-paper px-4 py-2 font-semibold hover:bg-accent-strong transition-colors cursor-pointer"
+                        id="btn-save-digest-settings"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Unsubscribe</span>
+                        {activeDigest ? "Save changes" : "Save"}
                       </button>
-                    )}
-                    
-                    <button
-                      type="submit"
-                      className="flex-1 sm:flex-initial px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer shadow-sm shadow-blue-500/10"
-                      id="btn-save-digest-settings"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>{activeDigest ? "Update Digests" : "Subscribe to Weekly Digest"}</span>
-                    </button>
-                  </div>
-                </div>
-              </form>
-            )}
-          </div>
-        )}
+                    </div>
+                  </fieldset>
+                </form>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Grid of Bills */}
+      {/* Results */}
       {filteredBills.length === 0 ? (
-        <div className="bg-slate-50 rounded-2xl border border-dashed border-slate-200 p-12 text-center" id="empty-search-results">
-          <HelpCircle className="w-12 h-12 text-slate-400 mx-auto mb-3" />
-          <h3 className="text-lg font-bold text-slate-800 font-display">No Bills Found</h3>
-          <p className="text-slate-500 text-sm mt-1 max-w-md mx-auto">
-            {emptyStateText || "Try adjusting your words or selections, or click below to draft a brand new legislative concept!"}
+        <div className="border-t-2 border-ink pt-8 pb-4" id="empty-search-results">
+          <h2 className="font-serif text-2xl font-semibold text-ink">No bills match</h2>
+          <p className="mt-2 text-ink-2 max-w-lg">
+            {emptyStateText || "Try different words, or clear some of the filters above."}
           </p>
-          <button
-            onClick={onNavigateToPropose}
-            className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs rounded-lg transition"
-          >
-            Propose Custom Citizen Bill
-          </button>
         </div>
       ) : (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5" id="bills-grid-container">
+        <div>
+          <ol className="border-t-2 border-ink divide-y divide-rule border-b border-b-rule" id="bills-grid-container">
             {paginatedBills.map((bill) => {
               const isCitizen = bill.tags.includes("Citizen Proposal") || bill.id.startsWith("bill-17");
               const isBookmarked = bookmarkedIds.includes(bill.id);
+              const signed = bill.currentStage === LegislativeStage.ASSENT;
+              const vetoed = bill.currentStage === LegislativeStage.VETOED;
               return (
-                <div
+                <li
                   key={bill.id}
                   id={`bill-card-${bill.id}`}
-                  onClick={() => onSelectBill(bill.id)}
-                  className="group relative cursor-pointer bg-white rounded-2xl border border-slate-200/70 p-5 shadow-sm hover:shadow-md hover:border-slate-300 transition duration-200 flex flex-col justify-between"
+                  className="group relative grid grid-cols-[1fr_auto] md:grid-cols-[6.5rem_1fr_11rem_auto] gap-x-6 gap-y-2 py-5"
                 >
-                  <div>
-                    {/* Top line badging */}
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-xs font-bold text-slate-500 px-2 py-0.5 bg-slate-50 border border-slate-200 rounded">
-                          {bill.billNumber}
-                        </span>
-                        {isCitizen && (
-                          <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-650 border border-amber-500/20">
-                            Citizen Draft
-                          </span>
-                        )}
-                      </div>
-                      
-                      <div className="flex items-center gap-2">
-                        <span className={`text-[11px] font-medium px-2 py-0.5 border rounded-full ${getStageColorClass(bill.currentStage)}`}>
-                          {bill.currentStage}
-                        </span>
-                        {onToggleBookmark && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onToggleBookmark(bill.id);
-                            }}
-                            className={`p-1.5 rounded-lg border transition-all duration-150 ${
-                              isBookmarked
-                                ? "bg-amber-500/10 border-amber-300 text-amber-650 hover:bg-amber-500/20"
-                                : "bg-slate-50 border-slate-200 text-slate-400 hover:text-slate-600 hover:bg-slate-100"
-                            }`}
-                            title={isBookmarked ? "Remove from Watchlist" : "Add to Watchlist"}
-                          >
-                            <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? "fill-amber-500 text-amber-500" : ""}`} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Title & summary */}
-                    <h3 className="text-base font-bold font-display text-slate-900 group-hover:text-blue-600 transition line-clamp-2 leading-tight">
-                      {bill.title}
-                    </h3>
-                    <p className="text-slate-500 text-xs mt-2 line-clamp-3 leading-relaxed">
-                      {bill.summary}
-                    </p>
-
-                    {/* Sponsor attribution */}
-                    <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="text-slate-400">Sponsor:</span>
-                      <span className="font-semibold text-slate-700">
-                        {bill.sponsorName}
-                      </span>
-                      <span className={`px-1.5 py-0.5 text-[10px] rounded border ${getChamberStyleClass(bill.sponsorChamber)}`}>
-                        {bill.sponsorChamber === Chamber.SENATE ? "Senate" : "House"}
-                      </span>
-                    </div>
+                  {/* Number and chamber */}
+                  <div className="col-span-2 md:col-span-1 text-sm flex md:block items-baseline gap-2">
+                    <span className="font-mono text-ink">{bill.billNumber}</span>
+                    <span className="block text-xs text-ink-3 md:mt-1">
+                      {bill.chamberOfOrigin === Chamber.SENATE ? "Senate" : "House"}
+                    </span>
                   </div>
 
-                  {/* Progress bar visual for legislative stages */}
-                  <div className="mt-5 pt-4 border-t border-slate-100 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-1 text-slate-400">
-                        <Milestone className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Legislative Stage Progress</span>
-                      </div>
-                      <span className="font-mono font-bold text-blue-600">
-                        {bill.stageProgress}%
-                      </span>
-                    </div>
-
-                    {/* Track Bar */}
-                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden" id={`progress-bar-${bill.id}`}>
-                      <motion.div
-                        className={`h-full rounded-full ${
-                          bill.currentStage === LegislativeStage.ASSENT
-                            ? "bg-blue-500"
-                            : bill.currentStage === LegislativeStage.VETOED
-                            ? "bg-rose-500"
-                            : "bg-blue-500"
-                        }`}
-                        initial={{ width: 0 }}
-                        animate={{ width: `${bill.stageProgress}%` }}
-                        transition={{ duration: 0.8, ease: "easeOut" }}
-                      />
-                    </div>
-
-                    {/* Bottom Footer block */}
-                    <div className="flex items-center justify-between pt-1.5">
-                      <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
-                        Proposed: {bill.dateProposed}
-                      </span>
-                      <span className="text-xs text-blue-600 font-semibold group-hover:underline flex items-center gap-0.5">
-                        Track Progress
-                        <ArrowUpRight className="w-3 h-3 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition" />
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Pagination Controls */}
-          {totalPages > 1 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-150" id="bills-pagination-controls">
-              <p className="text-xs text-slate-550 font-medium font-sans">
-                Showing <span className="font-extrabold text-slate-805">{startIndex + 1}</span> to{" "}
-                <span className="font-extrabold text-slate-805">{endIndex}</span> of{" "}
-                <span className="font-extrabold text-slate-805">{totalItems}</span> bills
-              </p>
-              
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {/* Prev Button */}
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                  disabled={currentPage === 1}
-                  className={`px-3 py-1.5 border rounded-xl text-xs font-bold transition flex items-center gap-1 shrink-0 ${
-                    currentPage === 1
-                      ? "bg-slate-50 border-slate-200/60 text-slate-300 cursor-not-allowed"
-                      : "bg-white border-slate-205 text-slate-700 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
-                  }`}
-                  id="btn-pagination-prev"
-                >
-                  &larr; Prev
-                </button>
-
-                {/* Page Numbers */}
-                <div className="flex items-center gap-1.5">
-                  {getPageNumbers().map((num, idx) => {
-                    if (num === "...") {
-                      return (
-                        <span key={`ellipsis-${idx}`} className="text-slate-400 text-xs px-1 select-none font-bold">
-                          ...
-                        </span>
-                      );
-                    }
-                    const isSelected = currentPage === num;
-                    return (
+                  {/* Title, summary, sponsor */}
+                  <div className="min-w-0 col-span-2 md:col-span-1">
+                    <h3 className="text-[17px] font-semibold leading-snug text-ink">
                       <button
                         type="button"
-                        key={`page-${num}`}
-                        onClick={() => setCurrentPage(num as number)}
-                        className={`w-8 h-8 text-xs font-bold rounded-xl transition inline-flex items-center justify-center cursor-pointer border ${
-                          isSelected
-                            ? "bg-blue-600 text-white shadow-sm shadow-blue-500/10 border-blue-600"
-                            : "bg-white border-slate-200 text-slate-705 hover:bg-slate-50 hover:text-slate-900"
-                        }`}
-                        id={`btn-pagination-page-${num}`}
+                        onClick={() => onSelectBill(bill.id)}
+                        className="text-left hover:text-accent hover:underline underline-offset-[3px] decoration-1 cursor-pointer after:absolute after:inset-0 after:content-['']"
                       >
-                        {num}
+                        {bill.title}
                       </button>
-                    );
-                  })}
-                </div>
+                    </h3>
+                    {bill.summary && (
+                      <p className="mt-1 text-[15px] leading-relaxed text-ink-2 line-clamp-2">{bill.summary}</p>
+                    )}
+                    <p className="mt-1.5 text-sm text-ink-3">
+                      {isCitizen && <span className="font-semibold text-ink-2">Citizen proposal · </span>}
+                      Sponsor: <span className="text-ink-2">{bill.sponsorName}</span>
+                      <span className="mx-1.5">·</span>
+                      Introduced {formatDate(bill.dateProposed)}
+                    </p>
+                  </div>
 
-                {/* Next Button */}
+                  {/* Stage */}
+                  <div className="md:pt-0.5">
+                    <p className={`text-sm font-semibold ${signed ? "text-accent" : vetoed ? "text-alert" : "text-ink"}`}>
+                      {stageLabel(bill.currentStage)}
+                    </p>
+                    <StageTrack stage={bill.currentStage} className="mt-1.5 w-40 md:w-full" />
+                  </div>
+
+                  {/* Watch toggle */}
+                  {onToggleBookmark && (
+                    <div className="relative z-10 self-start justify-self-end">
+                      <button
+                        type="button"
+                        onClick={() => onToggleBookmark(bill.id)}
+                        aria-pressed={isBookmarked}
+                        aria-label={`${isBookmarked ? "Stop watching" : "Watch"} ${bill.billNumber}`}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-sm font-semibold border transition-colors cursor-pointer ${
+                          isBookmarked
+                            ? "border-accent bg-accent-soft text-accent-strong"
+                            : "border-rule text-ink-2 hover:border-ink hover:text-ink bg-white"
+                        }`}
+                      >
+                        <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? "fill-current" : ""}`} aria-hidden="true" />
+                        {isBookmarked ? "Watching" : "Watch"}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <nav className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-5" id="bills-pagination-controls" aria-label="Pages">
+              <p className="text-sm text-ink-3">
+                Page <span className="text-ink tabular-nums">{currentPage}</span> of{" "}
+                <span className="text-ink tabular-nums">{totalPages}</span>
+              </p>
+
+              <div className="flex items-center gap-1 text-sm">
                 <button
                   type="button"
-                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                  onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                  disabled={currentPage === 1}
+                  className="px-2.5 py-1.5 font-semibold text-accent hover:underline disabled:text-ink-3 disabled:no-underline disabled:cursor-default cursor-pointer"
+                  id="btn-pagination-prev"
+                >
+                  ← Previous
+                </button>
+                {getPageNumbers().map((num, idx) =>
+                  num === "..." ? (
+                    <span key={`ellipsis-${idx}`} className="px-1 text-ink-3 select-none">
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      key={`page-${num}`}
+                      onClick={() => setCurrentPage(num as number)}
+                      aria-current={currentPage === num ? "page" : undefined}
+                      className={`min-w-8 px-1.5 py-1.5 tabular-nums cursor-pointer ${
+                        currentPage === num
+                          ? "font-semibold text-ink border-b-2 border-accent"
+                          : "text-ink-2 hover:text-ink hover:underline"
+                      }`}
+                      id={`btn-pagination-page-${num}`}
+                    >
+                      {num}
+                    </button>
+                  )
+                )}
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
                   disabled={currentPage === totalPages}
-                  className={`px-3 py-1.5 border rounded-xl text-xs font-bold transition flex items-center gap-1 shrink-0 ${
-                    currentPage === totalPages
-                      ? "bg-slate-50 border-slate-200/60 text-slate-300 cursor-not-allowed"
-                      : "bg-white border-slate-205 text-slate-700 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
-                  }`}
+                  className="px-2.5 py-1.5 font-semibold text-accent hover:underline disabled:text-ink-3 disabled:no-underline disabled:cursor-default cursor-pointer"
                   id="btn-pagination-next"
                 >
-                  Next &rarr;
+                  Next →
                 </button>
               </div>
-            </div>
+            </nav>
           )}
         </div>
       )}
     </div>
   );
-
-  function sortedResultsCount(count: number) {
-    if (count === 0) {
-      return (
-        <span className="ml-auto text-xs text-slate-400 font-medium tracking-tight">
-          Showing <strong className="text-slate-700 font-bold">0</strong> bills
-        </span>
-      );
-    }
-    return (
-      <span className="ml-auto text-xs text-slate-405 font-medium tracking-tight">
-        Showing <strong className="text-slate-700 font-bold">{startIndex + 1}–{endIndex}</strong> of <strong className="text-slate-705 font-black">{count}</strong> bills
-      </span>
-    );
-  }
 }

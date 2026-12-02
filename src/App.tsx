@@ -48,6 +48,8 @@ export default function App() {
   const [bills, setBills] = useState<Bill[]>([]);
   const [legislators, setLegislators] = useState<Legislator[]>([]);
   const [selectedBillId, setSelectedBillId] = useState<string>("");
+  // Search text handed from the homepage search box to the Bills list.
+  const [billsSearchSeed, setBillsSearchSeed] = useState<string>("");
   const [bookmarkedBillIds, setBookmarkedBillIds] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem("watchlist_bills");
@@ -541,24 +543,23 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans selection:bg-blue-500/20 selection:text-blue-600">
+    <div className="min-h-screen bg-paper text-ink flex flex-col font-sans selection:bg-accent-soft">
       
       {/* Platform Header */}
       <Header activeTab={activeTab} setActiveTab={(tab) => {
         setSelectedBillId(""); // clear bill inspect scope on separate tabs switching
+        setBillsSearchSeed("");
         navigateTo("/");
         setActiveTab(tab);
       }} stats={stats} />
 
       {/* Main Container Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         
         {loading && (
           <div className="flex flex-col items-center justify-center py-20 space-y-4" id="starting-loader-screen">
-            <div className="w-10 h-10 border-4 border-blue-500/30 border-t-blue-600 rounded-full animate-spin" />
-            <span className="text-xs text-slate-500 animate-pulse font-medium">
-              Synchronizing with Nigerian National Assembly legislative nodes...
-            </span>
+            <div className="w-8 h-8 border-2 border-rule border-t-ink rounded-full animate-spin" />
+            <span className="text-sm text-ink-3">Loading bills and members…</span>
           </div>
         )}
 
@@ -639,6 +640,12 @@ export default function App() {
                       }}
                       onSelectBill={handleSelectBillAndRedirect}
                       onSelectLegislator={handleSelectLegislatorAndRedirect}
+                      onSearchBills={(query) => {
+                        setSelectedBillId("");
+                        setBillsSearchSeed(query);
+                        navigateTo("/");
+                        setActiveTab("bills");
+                      }}
                       onRefresh={fetchData}
                       stats={stats}
                     />
@@ -651,6 +658,7 @@ export default function App() {
                       onNavigateToPropose={() => setActiveTab("propose")}
                       bookmarkedIds={bookmarkedBillIds}
                       onToggleBookmark={handleToggleBookmark}
+                      initialSearch={billsSearchSeed}
                     />
                   )}
 
@@ -725,13 +733,19 @@ export default function App() {
       </main>
 
       {/* Humble, clean, professional page footer */}
-      <footer className="bg-white border-t border-slate-250/50 py-6 mt-12 text-center" id="platform-clerk-footer">
-        <div className="max-w-7xl mx-auto px-4 text-xs text-slate-450 space-y-2">
-          <p className="font-semibold">
-            ParliamentTracker — Bridging the gap between the Nigerian National Assembly and the citizenry.
-          </p>
-          <p className="text-[11px] text-slate-400">
-            Providing citizen tracking and engagement index scores for the 10th National Assembly.
+      <footer className="mt-16 border-t-2 border-ink" id="platform-clerk-footer">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 text-sm text-ink-3">
+          <div>
+            <p className="font-serif text-lg font-semibold text-ink">Parliament Tracker</p>
+            <p className="mt-1 max-w-md">
+              An independent guide to bills and members of Nigeria’s Tenth National Assembly.
+            </p>
+          </div>
+          <p className="sm:text-right">
+            Official records:{" "}
+            <a href="https://nass.gov.ng/" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline underline-offset-[3px]">
+              nass.gov.ng
+            </a>
           </p>
         </div>
       </footer>
@@ -835,9 +849,10 @@ export default function App() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.8, y: 15 }}
             onClick={scrollToTop}
-            className="fixed bottom-6 right-6 z-40 p-3 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg shadow-blue-600/20 border border-blue-500/30 transition-all hover:scale-110 active:scale-90 cursor-pointer flex items-center justify-center group"
+            className="fixed bottom-5 right-5 z-40 p-2.5 bg-ink hover:bg-accent-strong text-paper transition-colors cursor-pointer flex items-center justify-center group"
             id="btn-scroll-to-top"
-            title="Scroll back to top"
+            title="Back to top"
+            aria-label="Back to top"
           >
             <ChevronUp className="w-5 h-5 transition-transform group-hover:-translate-y-0.5" />
           </motion.button>
