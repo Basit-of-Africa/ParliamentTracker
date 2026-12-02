@@ -27,6 +27,9 @@ import {
 } from "lucide-react";
 import { Bill, Legislator, PoliticalParty } from "../types";
 import LegislativeTrendsChart from "./LegislativeTrendsChart";
+import billsTrackingImg from "../assets/images/nigerian_bills_tracking_1780678714513.png";
+import civicPetitionsImg from "../assets/images/nigerian_civic_petitions_1780678729589.png";
+import legislatorsScoresImg from "../assets/images/nigerian_legislators_scores_1780678744320.png";
 
 interface HomeProps {
   bills: Bill[];
@@ -248,7 +251,7 @@ export default function Home({
               <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-xl bg-slate-900">
                 <picture data-astro-cid-xyrvcziz="true">
                   <img
-                    src="/src/assets/images/nigerian_bills_tracking_1780678714513.png"
+                    src={billsTrackingImg}
                     alt="Nigerian National Assembly Bills Tracker"
                     loading="eager"
                     decoding="async"
@@ -516,7 +519,7 @@ export default function Home({
             <div className="space-y-4">
               <div className="aspect-[16/9] w-full rounded-2xl overflow-hidden bg-slate-50 border border-slate-100">
                 <img 
-                  src="/src/assets/images/nigerian_bills_tracking_1780678714513.png" 
+                  src={billsTrackingImg} 
                   alt="Track Bills" 
                   className="w-full h-full object-cover group-hover:scale-102 transition duration-500"
                   referrerPolicy="no-referrer"
@@ -542,7 +545,7 @@ export default function Home({
             <div className="space-y-4">
               <div className="aspect-[16/9] w-full rounded-2xl overflow-hidden bg-slate-50 border border-slate-100">
                 <img 
-                  src="/src/assets/images/nigerian_civic_petitions_1780678729589.png" 
+                  src={civicPetitionsImg} 
                   alt="Raise & Sign Petitions" 
                   className="w-full h-full object-cover group-hover:scale-102 transition duration-500"
                   referrerPolicy="no-referrer"
@@ -568,7 +571,7 @@ export default function Home({
             <div className="space-y-4">
               <div className="aspect-[16/9] w-full rounded-2xl overflow-hidden bg-slate-50 border border-slate-100">
                 <img 
-                  src="/src/assets/images/nigerian_legislators_scores_1780678744320.png" 
+                  src={legislatorsScoresImg} 
                   alt="Legislators Profile Finder" 
                   className="w-full h-full object-cover group-hover:scale-102 transition duration-500"
                   referrerPolicy="no-referrer"

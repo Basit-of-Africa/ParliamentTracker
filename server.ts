@@ -15,7 +15,7 @@ import { Chamber, PoliticalParty, BillCategory, LegislativeStage, Bill, Legislat
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json());
 
@@ -253,6 +253,22 @@ const getAIClient = (): GoogleGenAI => {
       },
     },
   });
+};
+
+// Describe why a Gemini call failed, without assuming it was a quota limit.
+const describeAIFailure = (error: any): string => {
+  if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === "MY_GEMINI_API_KEY") {
+    return "the AI service isn't configured on this server (no Gemini API key)";
+  }
+  const status = error?.status ?? error?.code;
+  const msg = String(error?.message ?? "");
+  if (status === 429 || /\b429\b|RESOURCE_EXHAUSTED|quota/i.test(msg)) {
+    return "the AI service has hit its usage limit (Gemini API 429)";
+  }
+  if (status === 401 || status === 403 || /API key not valid|PERMISSION_DENIED|UNAUTHENTICATED/i.test(msg)) {
+    return "the AI service rejected this server's API key";
+  }
+  return "the AI service couldn't be reached";
 };
 
 // --- API Endpoints ---
@@ -753,7 +769,7 @@ app.post("/api/gemini/generate-bill-details", async (req, res) => {
     const parsedData = JSON.parse(response.text || "{}");
     res.json({ success: true, data: parsedData });
   } catch (error: any) {
-    console.warn("Gemini Bill Analyzer failed due to API quota or rate limits. Generating localized expert proposal analysis...", error);
+    console.warn(`Gemini Bill Analyzer failed (${describeAIFailure(error)}). Generating localized proposal analysis...`, error);
     
     const cat = category || "Governance";
     
@@ -883,12 +899,13 @@ app.post("/api/gemini/chat", async (req, res) => {
       sources: sources.filter((s: any) => s.uri)
     });
   } catch (error: any) {
-    console.warn("Gemini Chat Copilot failed due to API quota or rate limits. Offering expert chat fallback...", error);
+    const failureReason = describeAIFailure(error);
+    console.warn(`Gemini Chat Copilot failed (${failureReason}). Offering offline chat fallback...`, error);
     
     // Fallback response which is super intelligent, references current status, and answers the last question cleanly
     const lastUserMessage = messages[messages.length - 1]?.text || "Hello";
     
-    let botResponseText = `I apologize, the 'NASS Advisor' system has temporarily reached its search/quota limit (Gemini API 429). To ensure continuous service, I am currently running on local backup knowledge of the 10th National Assembly.\n\n`;
+    let botResponseText = `Sorry, NASS Advisor can't give a live answer right now because ${failureReason}. Here is some general information from the app's offline notes instead.\n\n`;
     
     if (lastUserMessage.toLowerCase().includes("bill") || lastUserMessage.toLowerCase().includes("law") || lastUserMessage.toLowerCase().includes("proposal")) {
       botResponseText += `Regarding bills, under the Nigerian 10th National Assembly, we are currently tracking crucial legislation, including:\n` +
@@ -903,7 +920,7 @@ app.post("/api/gemini/chat", async (req, res) => {
         `- **Senator Opeyemi Bamidele** (Senate Majority Leader, Ekiti Central)\n\n` +
         `You can search and filter the entire directory of Senators and Honourables in our directory tab, checking their interactive attendance rates, sponsor scores, and verified contact e-mails!`;
     } else {
-      botResponseText += `I see you wrote: *"${lastUserMessage}"*. While our primary Gemini connection is experiencing temporary quota rate limits (429 Status), I am fully capable of advising you on all aspects of the Nigerian Parliament. \n\nWe track the 109 Senators and 360 House of Representative members, their attendance rates, engagement indices, and citizen opinion ratings on major legislative bills. How can I help you explore the 10th National Assembly today?`;
+      botResponseText += `I see you wrote: *"${lastUserMessage}"*. I can't answer that specifically while offline. \n\nWe track the 109 Senators and 360 House of Representative members, their attendance rates, engagement indices, and citizen opinion ratings on major legislative bills. How can I help you explore the 10th National Assembly today?`;
     }
 
     res.json({
@@ -1035,8 +1052,13 @@ async function startServer() {
   } else {
     const distPath = path.join(process.cwd(), "dist");
     app.use(express.static(distPath));
-    // SPA fallback
-    app.get("*all", (req, res) => {
+    // SPA fallback: client-side routes (e.g. /members/:id/) get index.html.
+    // Unknown /api/ routes still return a JSON 404 instead of the app shell.
+    app.get("*", (req, res) => {
+      if (req.path.startsWith("/api/")) {
+        res.status(404).json({ success: false, error: "Not found" });
+        return;
+      }
       res.sendFile(path.join(distPath, "index.html"));
     });
   }

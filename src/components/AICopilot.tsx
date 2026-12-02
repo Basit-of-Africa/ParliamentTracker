@@ -27,10 +27,14 @@ export default function AICopilot({ bills, selectedBillId, onSetSelectedBillId }
   const [enableWebSearch, setEnableWebSearch] = useState(false);
   const [currentSources, setCurrentSources] = useState<{ title: string, uri: string }[]>([]);
 
-  const chatBottomRef = useRef<HTMLDivElement | null>(null);
+  const chatContainerRef = useRef<HTMLDivElement | null>(null);
 
+  // Keep the newest message in view by scrolling only the chat panel.
+  // (scrollIntoView would also scroll the whole page, pushing the tab's
+  // header under the sticky site header as soon as the tab opens.)
   useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = chatContainerRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages, loading]);
 
   const presetQueries = [
@@ -252,7 +256,7 @@ export default function AICopilot({ bills, selectedBillId, onSetSelectedBillId }
         </div>
 
         {/* Messaging Area */}
-        <div className="flex-1 p-5 overflow-y-auto space-y-4 max-h-[460px] bg-slate-50/20" id="chat-messages-container">
+        <div ref={chatContainerRef} className="flex-1 p-5 overflow-y-auto space-y-4 max-h-[460px] bg-slate-50/20" id="chat-messages-container">
           {messages.map((m) => {
             const isBot = m.sender === "assistant";
             return (
@@ -296,7 +300,6 @@ export default function AICopilot({ bills, selectedBillId, onSetSelectedBillId }
               </div>
             </div>
           )}
-          <div ref={chatBottomRef} />
         </div>
 
         {/* Bottom controls panel */}

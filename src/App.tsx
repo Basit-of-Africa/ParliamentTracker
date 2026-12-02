@@ -289,6 +289,19 @@ export default function App() {
     }
   }, [routeMemberId]);
 
+  // Start each new view at the top of the page. Without this, switching tabs or
+  // opening a bill/member keeps the previous scroll offset, so the new view
+  // opens part-way down with its heading hidden under the sticky header.
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (selectedBillId || routeMemberId) {
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    }
+  }, [selectedBillId, routeMemberId]);
+
   // Post citizen comment review to backend rest
   const handlePostReview = async (billId: string, userName: string, rating: number, comment: string): Promise<UserReview> => {
     try {
