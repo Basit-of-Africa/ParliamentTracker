@@ -109,9 +109,9 @@ export default function LegislatorDirectory({
         };
       case PoliticalParty.LP:
         return {
-          bar: "bg-emerald-600",
-          text: "text-emerald-705 bg-emerald-50 border-emerald-100",
-          gradient: "from-emerald-600/10 to-transparent"
+          bar: "bg-violet-600",
+          text: "text-violet-705 bg-violet-50 border-violet-100",
+          gradient: "from-violet-600/10 to-transparent"
         };
       case PoliticalParty.APGA:
         return {
@@ -150,8 +150,8 @@ export default function LegislatorDirectory({
               <Landmark className="w-4 h-4" />
             </div>
             <div>
-              <h4 className="font-extrabold text-slate-900 text-sm">Synchronized 10th Assembly Database</h4>
-              <p className="text-xs md:text-sm text-slate-500 font-medium">Currently Tracking <strong className="text-slate-750 font-bold">{legislators.length}</strong> active members covering all 36 States + FCT.</p>
+              <h4 className="font-extrabold text-slate-900 text-sm">Members of the Tenth Assembly</h4>
+              <p className="text-xs md:text-sm text-slate-500 font-medium"><strong className="text-slate-750 font-bold">{legislators.length}</strong> members from all 36 states and the FCT.</p>
             </div>
           </div>
           
@@ -176,7 +176,7 @@ export default function LegislatorDirectory({
 
         {syncMessage && (
           <div className="p-3 bg-slate-50 text-slate-700 border border-slate-200 font-bold rounded-xl animate-fade flex items-center gap-2 text-xs">
-            <AlertCircle className="w-4 h-4 text-blue-600 animate-bounce shrink-0" />
+            <AlertCircle className="w-4 h-4 text-blue-600 shrink-0" />
             <span>{syncMessage}</span>
           </div>
         )}
@@ -422,7 +422,7 @@ export default function LegislatorDirectory({
             <Users className="w-8 h-8 text-slate-400 mx-auto mb-2" />
             <span className="font-bold font-display text-xs text-slate-700">Select a Representative Card</span>
             <p className="text-sm text-slate-500 mt-1">
-              Click any Senator or Honourable on the left grid to execute a deeper performance audit and sponsored bills index scan.
+              Choose a member on the left to see their details and the bills they’ve sponsored.
             </p>
           </div>
         )}

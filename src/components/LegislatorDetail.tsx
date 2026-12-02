@@ -92,35 +92,35 @@ export default function LegislatorDetail({ id, legislators, bills, onBack, onSel
         return {
           bg: "bg-blue-50 border-blue-100 text-blue-700",
           text: "text-blue-700",
-          accent: "from-blue-600 to-indigo-600",
+          accent: "bg-blue-700",
           micro: "text-blue-500 bg-blue-100/50"
         };
       case PoliticalParty.PDP:
         return {
           bg: "bg-red-50 border-red-100 text-red-600",
           text: "text-red-600",
-          accent: "from-red-600 to-rose-600",
+          accent: "bg-red-700",
           micro: "text-red-500 bg-red-100/50"
         };
       case PoliticalParty.LP:
         return {
-          bg: "bg-emerald-50 border-emerald-100 text-emerald-700",
-          text: "text-emerald-700",
-          accent: "from-emerald-600 to-teal-600",
-          micro: "text-emerald-500 bg-emerald-100/50"
+          bg: "bg-violet-50 border-violet-100 text-violet-700",
+          text: "text-violet-700",
+          accent: "bg-violet-700",
+          micro: "text-violet-500 bg-violet-100/50"
         };
       case PoliticalParty.APGA:
         return {
           bg: "bg-amber-50 border-amber-100 text-amber-700",
           text: "text-amber-700",
-          accent: "from-amber-500 to-orange-500",
+          accent: "bg-amber-600",
           micro: "text-amber-500 bg-amber-100/50"
         };
       default:
         return {
           bg: "bg-slate-50 border-slate-200 text-slate-600",
           text: "text-slate-600",
-          accent: "from-slate-605 to-slate-800",
+          accent: "bg-slate-700",
           micro: "text-slate-500 bg-slate-100"
         };
     }
@@ -246,7 +246,7 @@ export default function LegislatorDetail({ id, legislators, bills, onBack, onSel
       </div>
 
       {/* Member Hero Banner card */}
-      <div className={`relative overflow-hidden bg-gradient-to-br ${styles.accent} text-white rounded-3xl p-6 md:p-8 shadow-sm flex flex-col md:flex-row items-center md:items-start justify-between gap-6`}>
+      <div className={`relative overflow-hidden ${styles.accent} text-white rounded-2xl p-6 md:p-8 flex flex-col md:flex-row items-center md:items-start justify-between gap-6`}>
         
         {/* Decorative backdrop map layout logo */}
         <div className="absolute right-0 bottom-0 opacity-10 select-none pointer-events-none transform translate-y-6 translate-x-6">
@@ -301,7 +301,7 @@ export default function LegislatorDetail({ id, legislators, bills, onBack, onSel
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
             <div>
               <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400">Legislator Performance Matrix</h3>
-              <p className="text-sm text-slate-500 mt-1">Calculated and verified from official 10th National Assembly Hansards and Clerks Registry.</p>
+              <p className="text-sm text-slate-500 mt-1">Figures shown are estimates and have not been checked against official records.</p>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-semibold">
@@ -314,7 +314,7 @@ export default function LegislatorDetail({ id, legislators, bills, onBack, onSel
 
               <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 flex flex-col justify-between h-20">
                 <span className="text-slate-400 font-medium text-[10px] flex items-center gap-1">
-                  <Award className="w-3.5 h-3.5 text-sky-550" /> NASS index Index
+                  <Award className="w-3.5 h-3.5 text-sky-550" /> Engagement score
                 </span>
                 <span className="text-lg font-bold text-slate-800 font-mono mt-1">{legislator.engagementScore}%</span>
               </div>
@@ -337,7 +337,7 @@ export default function LegislatorDetail({ id, legislators, bills, onBack, onSel
             <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs leading-relaxed text-slate-600 flex items-start gap-3">
               <ShieldCheck className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
               <div>
-                <span className="font-bold text-slate-705">Credential Assurance:</span> This profile page displays direct digital mapping records compiled to bridge accountability gaps dynamically. You can review the citizen engagement brief or submit an email petition instantly via the links.
+                You can write to this member using the form on this page, or look through the bills they’ve sponsored below.
               </div>
             </div>
           </div>
@@ -372,7 +372,7 @@ export default function LegislatorDetail({ id, legislators, bills, onBack, onSel
                 }`}
                 id="tab-btn-voting-history"
               >
-                <Vote className="w-4 h-4 hover:animate-pulse" />
+                <Vote className="w-4 h-4" />
                 <span>Voting History</span>
                 <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-sans font-extrabold ml-1 ${
                   activeDetailsTab === "voting" ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-500"
@@ -532,7 +532,7 @@ export default function LegislatorDetail({ id, legislators, bills, onBack, onSel
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center gap-3">
                 <Landmark className="w-4 h-4 text-blue-600 shrink-0" />
                 <div>
-                  <div className="text-[10px] text-slate-400 font-bold uppercase">Consular Capital Office</div>
+                  <div className="text-[10px] text-slate-400 font-bold uppercase">Office address</div>
                   <div className="text-slate-700 font-semibold mt-0.5">10th Assembly Complex, Three Arms Zone, Abuja</div>
                 </div>
               </div>

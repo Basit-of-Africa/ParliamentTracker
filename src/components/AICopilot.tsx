@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef, useEffect } from "react";
-import { Sparkles, Send, Bot, User, Trash2, HelpCircle, Search, Eye, ExternalLink, Globe } from "lucide-react";
+import { Send, Bot, User, Trash2, HelpCircle, Search, Eye, ExternalLink, Globe } from "lucide-react";
 import { ChatMessage, Bill } from "../types";
 
 interface AICopilotProps {
@@ -27,10 +27,14 @@ export default function AICopilot({ bills, selectedBillId, onSetSelectedBillId }
   const [enableWebSearch, setEnableWebSearch] = useState(false);
   const [currentSources, setCurrentSources] = useState<{ title: string, uri: string }[]>([]);
 
-  const chatBottomRef = useRef<HTMLDivElement | null>(null);
+  const chatContainerRef = useRef<HTMLDivElement | null>(null);
 
+  // Keep the newest message in view by scrolling only the chat panel.
+  // (scrollIntoView would also scroll the whole page, pushing the tab's
+  // header under the sticky site header as soon as the tab opens.)
   useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = chatContainerRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages, loading]);
 
   const presetQueries = [
@@ -235,7 +239,7 @@ export default function AICopilot({ bills, selectedBillId, onSetSelectedBillId }
         <div className="px-5 py-3.5 border-b border-slate-150 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="p-1.5 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg">
-              <Bot className="w-5 h-5 animate-pulse" />
+              <Bot className="w-5 h-5" />
             </div>
             <div>
               <h4 className="text-sm font-extrabold text-slate-900">National Assembly Intelligence Assistant</h4>
@@ -252,7 +256,7 @@ export default function AICopilot({ bills, selectedBillId, onSetSelectedBillId }
         </div>
 
         {/* Messaging Area */}
-        <div className="flex-1 p-5 overflow-y-auto space-y-4 max-h-[460px] bg-slate-50/20" id="chat-messages-container">
+        <div ref={chatContainerRef} className="flex-1 p-5 overflow-y-auto space-y-4 max-h-[460px] bg-slate-50/20" id="chat-messages-container">
           {messages.map((m) => {
             const isBot = m.sender === "assistant";
             return (
@@ -296,7 +300,6 @@ export default function AICopilot({ bills, selectedBillId, onSetSelectedBillId }
               </div>
             </div>
           )}
-          <div ref={chatBottomRef} />
         </div>
 
         {/* Bottom controls panel */}
@@ -307,7 +310,7 @@ export default function AICopilot({ bills, selectedBillId, onSetSelectedBillId }
             <div className="space-y-2">
               <span className="text-[10px] font-bold text-slate-400 uppercase flex items-center gap-1">
                 <HelpCircle className="w-3.5 h-3.5" />
-                <span>Recommended Legislative Briefings</span>
+                <span>Suggested questions</span>
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {presetQueries.map((chip, idx) => (
@@ -337,7 +340,7 @@ export default function AICopilot({ bills, selectedBillId, onSetSelectedBillId }
               }`}
               title="Toggle Live Google Search Grounding to source actual news!"
             >
-              <Globe className={`w-4 h-4 ${enableWebSearch ? "text-blue-500 animate-pulse" : ""}`} />
+              <Globe className={`w-4 h-4 ${enableWebSearch ? "text-blue-500" : ""}`} />
               <span className="hidden sm:inline">Enable Web Search</span>
             </button>
 

@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect } from "react";
 import { motion } from "motion/react";
-import { Search, Filter, ShieldCheck, Milestone, Calendar, ArrowUpRight, HelpCircle, Bookmark, Mail, Bell, Check, Trash2, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
+import { Search, Filter, Plus, Milestone, Calendar, ArrowUpRight, HelpCircle, Bookmark, Mail, Bell, Check, Trash2, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
 import { Bill, Chamber, BillCategory, LegislativeStage } from "../types";
 
 interface BillsListProps {
@@ -15,6 +15,8 @@ interface BillsListProps {
   bookmarkedIds?: string[];
   onToggleBookmark?: (billId: string) => void;
   emptyStateText?: string;
+  /** Pre-fills the search box, e.g. when arriving from the homepage search. */
+  initialSearch?: string;
 }
 
 export default function BillsList({
@@ -24,8 +26,10 @@ export default function BillsList({
   bookmarkedIds = [],
   onToggleBookmark,
   emptyStateText,
+  initialSearch = "",
 }: BillsListProps) {
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest" | "number">("newest");
   
   // Pagination States & Settings
   const ITEMS_PER_PAGE = 12;
@@ -150,10 +154,20 @@ export default function BillsList({
     return matchesSearch && matchesChamber && matchesCategory && matchesStage;
   });
 
-  // Reset page when search or filters change
+  const billNumberValue = (n: string) => parseInt(n.replace(/\D+/g, ""), 10) || 0;
+  filteredBills.sort((a, b) => {
+    if (sortOrder === "number") {
+      return a.billNumber.localeCompare(b.billNumber, undefined, { numeric: true });
+    }
+    const byDate = (b.dateProposed || "").localeCompare(a.dateProposed || "");
+    const order = byDate !== 0 ? byDate : billNumberValue(b.billNumber) - billNumberValue(a.billNumber);
+    return sortOrder === "newest" ? order : -order;
+  });
+
+  // Reset page when search, filters or sort change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedChamber, selectedCategory, selectedStage]);
+  }, [searchQuery, selectedChamber, selectedCategory, selectedStage, sortOrder]);
 
   const totalItems = filteredBills.length;
   const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE);
@@ -182,39 +196,27 @@ export default function BillsList({
   return (
     <div className="space-y-6" id="bills-dashboard">
       {/* Legislative Sync Banner */}
-      <div className="bg-gradient-to-r from-blue-950 via-slate-900 to-indigo-950 text-white rounded-3xl p-5 border border-blue-900/40 relative overflow-hidden" id="plac-sync-banner">
-        <div className="absolute top-0 right-0 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl -mr-12 -mt-12 pointer-events-none" />
-        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="inline-block px-2 py-0.5 bg-blue-600 border border-blue-500 rounded text-[9px] font-black uppercase tracking-widest text-blue-100">
-                Official Data Alignment
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-              <span className="text-[10px] text-slate-350 font-bold uppercase tracking-wider">National Assembly</span>
-            </div>
-            <h3 className="text-base md:text-lg font-black font-display tracking-tight text-white">
-              Tenth Assembly Bill Registry
-            </h3>
-            <p className="text-xs text-slate-300 max-w-xl font-medium leading-relaxed">
-              All legislative bills in our tracking index are aligned with the official National Assembly registries. Explore further details, gazette indexes, and detailed legislative documents from the live parliament catalog.
-            </p>
-          </div>
-          <a
-            href="https://nass.gov.ng/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 shadow-md shadow-blue-500/10 cursor-pointer self-start sm:self-auto transition shrink-0"
-            id="plac-main-source-btn"
-          >
-            <span>Visit Parliament Portal</span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-white" />
-          </a>
+      <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-end justify-between" id="plac-sync-banner">
+        <div className="space-y-1">
+          <h1 className="text-2xl md:text-3xl font-bold font-display tracking-tight text-slate-900">Bills</h1>
+          <p className="text-sm text-slate-500 max-w-xl leading-relaxed">
+            Bills in the Senate and the House of Representatives, and the stage each one has reached.
+          </p>
         </div>
+        <a
+          href="https://nass.gov.ng/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-sm font-semibold text-blue-600 hover:underline flex items-center gap-1 shrink-0"
+          id="plac-main-source-btn"
+        >
+          <span>Official records at nass.gov.ng</span>
+          <ArrowUpRight className="w-3.5 h-3.5" />
+        </a>
       </div>
 
       {/* Search and Filters Hub */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
         <div className="flex flex-col md:flex-row gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
@@ -223,7 +225,7 @@ export default function BillsList({
               id="search-bills"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by Bill Title, Number (e.g. SB 421), Sponsor, or keywords..."
+              placeholder="Search by title, bill number (e.g. SB 421), sponsor or keyword"
               className="w-full pl-11 pr-4 py-3 bg-slate-50 text-slate-900 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition"
             />
           </div>
@@ -233,15 +235,15 @@ export default function BillsList({
             className="px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition flex items-center justify-center gap-2 text-sm shadow-sm"
             id="btn-trigger-propose"
           >
-            <ShieldCheck className="w-4.5 h-4.5" />
-            <span>Propose Citizen Bill</span>
+            <Plus className="w-4 h-4" />
+            <span>Propose a Bill</span>
           </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 text-sm">
           <div className="flex items-center gap-1.5 text-slate-400">
             <Filter className="w-4 h-4" />
-            <span className="font-medium">Filter By:</span>
+            <span className="font-medium">Filter:</span>
           </div>
 
           {/* Chamber Filter */}
@@ -251,7 +253,7 @@ export default function BillsList({
             onChange={(e) => setSelectedChamber(e.target.value as any)}
             className="px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
-            <option value="All">All Chambers</option>
+            <option value="All">All chambers</option>
             <option value={Chamber.SENATE}>Senate</option>
             <option value={Chamber.HOUSE_OF_REPS}>House of Representatives</option>
           </select>
@@ -263,7 +265,7 @@ export default function BillsList({
             onChange={(e) => setSelectedCategory(e.target.value as any)}
             className="px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
-            <option value="All">All Categories</option>
+            <option value="All">All categories</option>
             {Object.values(BillCategory).map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
@@ -278,10 +280,23 @@ export default function BillsList({
             onChange={(e) => setSelectedStage(e.target.value as any)}
             className="px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
-            <option value="All">All Statuses</option>
-            <option value="Active">Under Debate (Active)</option>
-            <option value="Signed">Passed Into Law (Signed)</option>
-            <option value="Draft">Citizen Drafts</option>
+            <option value="All">All statuses</option>
+            <option value="Active">Still in progress</option>
+            <option value="Signed">Signed into law</option>
+            <option value="Draft">Citizen proposals</option>
+          </select>
+
+          {/* Sort order */}
+          <select
+            id="sort-bills"
+            aria-label="Sort order"
+            value={sortOrder}
+            onChange={(e) => setSortOrder(e.target.value as any)}
+            className="px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500"
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="number">Bill number</option>
           </select>
 
           {sortedResultsCount(filteredBills.length)}
@@ -290,28 +305,22 @@ export default function BillsList({
 
       {/* Watchlist Digest Subscription Station */}
       <div 
-        className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm space-y-4 transition-all duration-300" 
+        className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4" 
         id="watchlist-digest-station"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3">
             <div className={`p-2 rounded-xl shrink-0 ${activeDigest ? "bg-blue-50 text-blue-600" : "bg-slate-50 text-slate-500"}`}>
-              {activeDigest ? <Bell className="w-5 h-5 animate-bounce" /> : <Mail className="w-5 h-5" />}
+              {activeDigest ? <Bell className="w-5 h-5" /> : <Mail className="w-5 h-5" />}
             </div>
             <div>
               <h3 className="text-sm font-extrabold text-slate-900 tracking-tight font-display flex flex-wrap items-center gap-2">
-                <span>Weekly Watchlist Digest</span>
-                {activeDigest && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-blue-50 border border-blue-200/50 text-[9px] font-extrabold uppercase tracking-wide rounded-md">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                    <span>Active Subscription</span>
-                  </span>
-                )}
+                <span>Weekly email summary</span>
               </h3>
               <p className="text-xs text-slate-550 font-semibold mt-0.5">
                 {activeDigest 
-                  ? `Receiving weekly briefings for ${activeDigest.billIds.length} tracked bills at ${activeDigest.email}`
-                  : "Get clerk reports, reading timetables, and citizen opinions directly in your inbox."
+                  ? `Set up for ${activeDigest.billIds.length} watched bills at ${activeDigest.email}. Email sending isn’t switched on yet.`
+                  : "Get a weekly summary of the bills on your watchlist."
                 }
               </p>
             </div>
@@ -322,7 +331,7 @@ export default function BillsList({
             className="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-205 text-slate-755 font-bold text-xs rounded-xl flex items-center justify-center gap-1 transition cursor-pointer self-stretch sm:self-auto shrink-0"
             id="toggle-digest-setup-btn"
           >
-            <span>{isDigestPanelOpen ? "Close Setup" : activeDigest ? "Manage Settings" : "Configure Digests"}</span>
+            <span>{isDigestPanelOpen ? "Close" : activeDigest ? "Change" : "Set up"}</span>
             {isDigestPanelOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
         </div>
@@ -332,7 +341,7 @@ export default function BillsList({
           <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3.5 flex items-center gap-3 text-blue-950 animate-fade-in" id="subscription-success-alert">
             <Check className="w-4.5 h-4.5 text-blue-600 shrink-0" />
             <div className="text-xs font-semibold">
-              <span className="font-bold text-blue-800">Digest Subscription Saved!</span> Your alerts are scheduled and will be delivered to <strong className="font-bold">{activeDigest?.email}</strong>.
+              <span className="font-bold text-blue-800">Saved on this device.</span> Email sending isn’t switched on yet, so no messages will arrive for now.
             </div>
           </div>
         )}
@@ -342,9 +351,9 @@ export default function BillsList({
             {watchlistedBills.length === 0 ? (
               <div className="bg-slate-50/50 rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs">
                 <Bookmark className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                <h4 className="font-extrabold text-slate-800">Your Watchlist is Empty</h4>
+                <h4 className="font-bold text-slate-800">Your watchlist is empty</h4>
                 <p className="text-slate-500 mt-1 max-w-sm mx-auto">
-                  To receive email updates, please add legislative bills to your watchlist first using the bookmark (🔖) buttons on the cards below.
+                  Add bills with the bookmark button on any bill below, then come back here.
                 </p>
               </div>
             ) : (
@@ -353,7 +362,7 @@ export default function BillsList({
                   
                   {/* Email Input Column */}
                   <div className="md:col-span-1 space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block" htmlFor="sub-email">
+                    <label className="text-xs font-semibold text-slate-600 block" htmlFor="sub-email">
                       Notification Email
                     </label>
                     <div className="relative">
@@ -382,7 +391,7 @@ export default function BillsList({
                   {/* Bill Chooser Column */}
                   <div className="md:col-span-2 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                      <label className="text-xs font-semibold text-slate-600 block">
                         Toggle Tracked Bills ({subSelectedIds.length} of {watchlistedBills.length})
                       </label>
                       <div className="flex items-center gap-2 text-[10px]">
@@ -441,7 +450,7 @@ export default function BillsList({
                 {/* Form Buttons */}
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-t border-slate-100 pt-3.5 gap-3">
                   <p className="text-[10px] text-slate-400 font-medium max-w-sm leading-relaxed">
-                    Digests are safe &amp; compiled locally. Automated newsletters arrive weekly reporting committee referrals, public hearings, and third-reading outcomes.
+                    Saved on this device only. Email sending isn’t switched on yet.
                   </p>
                   
                   <div className="flex items-center gap-2 self-stretch sm:self-auto">
@@ -463,7 +472,7 @@ export default function BillsList({
                       id="btn-save-digest-settings"
                     >
                       <Check className="w-3.5 h-3.5" />
-                      <span>{activeDigest ? "Update Digests" : "Subscribe to Weekly Digest"}</span>
+                      <span>{activeDigest ? "Save changes" : "Save"}</span>
                     </button>
                   </div>
                 </div>
@@ -477,15 +486,15 @@ export default function BillsList({
       {filteredBills.length === 0 ? (
         <div className="bg-slate-50 rounded-2xl border border-dashed border-slate-200 p-12 text-center" id="empty-search-results">
           <HelpCircle className="w-12 h-12 text-slate-400 mx-auto mb-3" />
-          <h3 className="text-lg font-bold text-slate-800 font-display">No Bills Found</h3>
+          <h3 className="text-lg font-bold text-slate-800 font-display">No bills found</h3>
           <p className="text-slate-500 text-sm mt-1 max-w-md mx-auto">
-            {emptyStateText || "Try adjusting your words or selections, or click below to draft a brand new legislative concept!"}
+            {emptyStateText || "Try different words or clear some filters. You can also propose a new bill."}
           </p>
           <button
             onClick={onNavigateToPropose}
             className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs rounded-lg transition"
           >
-            Propose Custom Citizen Bill
+            Propose a Bill
           </button>
         </div>
       ) : (
@@ -499,7 +508,7 @@ export default function BillsList({
                   key={bill.id}
                   id={`bill-card-${bill.id}`}
                   onClick={() => onSelectBill(bill.id)}
-                  className="group relative cursor-pointer bg-white rounded-2xl border border-slate-200/70 p-5 shadow-sm hover:shadow-md hover:border-slate-300 transition duration-200 flex flex-col justify-between"
+                  className="group relative cursor-pointer bg-white rounded-2xl border border-slate-200 p-5 hover:border-blue-300 transition duration-200 flex flex-col justify-between"
                 >
                   <div>
                     {/* Top line badging */}
@@ -509,8 +518,8 @@ export default function BillsList({
                           {bill.billNumber}
                         </span>
                         {isCitizen && (
-                          <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-650 border border-amber-500/20">
-                            Citizen Draft
+                          <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-650 border border-amber-500/20">
+                            Citizen proposal
                           </span>
                         )}
                       </div>
@@ -563,7 +572,7 @@ export default function BillsList({
                     <div className="flex items-center justify-between text-xs">
                       <div className="flex items-center gap-1 text-slate-400">
                         <Milestone className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Legislative Stage Progress</span>
+                        <span>Progress</span>
                       </div>
                       <span className="font-mono font-bold text-blue-600">
                         {bill.stageProgress}%
@@ -590,10 +599,10 @@ export default function BillsList({
                     <div className="flex items-center justify-between pt-1.5">
                       <span className="text-[10px] text-slate-400 flex items-center gap-1">
                         <Calendar className="w-3 h-3" />
-                        Proposed: {bill.dateProposed}
+                        Introduced {bill.dateProposed}
                       </span>
                       <span className="text-xs text-blue-600 font-semibold group-hover:underline flex items-center gap-0.5">
-                        Track Progress
+                        View bill
                         <ArrowUpRight className="w-3 h-3 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition" />
                       </span>
                     </div>

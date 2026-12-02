@@ -48,6 +48,8 @@ export default function App() {
   const [bills, setBills] = useState<Bill[]>([]);
   const [legislators, setLegislators] = useState<Legislator[]>([]);
   const [selectedBillId, setSelectedBillId] = useState<string>("");
+  // Search text handed from the homepage search box to the Bills list.
+  const [billsSearchSeed, setBillsSearchSeed] = useState<string>("");
   const [bookmarkedBillIds, setBookmarkedBillIds] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem("watchlist_bills");
@@ -288,6 +290,19 @@ export default function App() {
       setSelectedBillId("");
     }
   }, [routeMemberId]);
+
+  // Start each new view at the top of the page. Without this, switching tabs or
+  // opening a bill/member keeps the previous scroll offset, so the new view
+  // opens part-way down with its heading hidden under the sticky header.
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (selectedBillId || routeMemberId) {
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    }
+  }, [selectedBillId, routeMemberId]);
 
   // Post citizen comment review to backend rest
   const handlePostReview = async (billId: string, userName: string, rating: number, comment: string): Promise<UserReview> => {
@@ -533,6 +548,7 @@ export default function App() {
       {/* Platform Header */}
       <Header activeTab={activeTab} setActiveTab={(tab) => {
         setSelectedBillId(""); // clear bill inspect scope on separate tabs switching
+        setBillsSearchSeed("");
         navigateTo("/");
         setActiveTab(tab);
       }} stats={stats} />
@@ -543,23 +559,21 @@ export default function App() {
         {loading && (
           <div className="flex flex-col items-center justify-center py-20 space-y-4" id="starting-loader-screen">
             <div className="w-10 h-10 border-4 border-blue-500/30 border-t-blue-600 rounded-full animate-spin" />
-            <span className="text-xs text-slate-500 animate-pulse font-medium">
-              Synchronizing with Nigerian National Assembly legislative nodes...
-            </span>
+            <span className="text-sm text-slate-500 font-medium">Loading bills and members…</span>
           </div>
         )}
 
         {error && (
           <div className="bg-red-50 text-red-800 border border-red-200 rounded-2xl p-5 mb-8 flex flex-col items-start gap-3" id="error-sync-banner">
             <h4 className="font-bold flex items-center gap-1.5 font-display text-sm">
-              🚨 Assembly Synchronization Failure
+              Couldn’t load the latest data
             </h4>
             <p className="text-xs leading-relaxed text-red-700">{error}</p>
             <button
               onClick={fetchData}
               className="px-4 py-2 bg-red-600 hover:bg-red-750 text-white rounded-lg text-xs font-semibold transition"
             >
-              Retry Connection
+              Try again
             </button>
           </div>
         )}
@@ -626,6 +640,12 @@ export default function App() {
                       }}
                       onSelectBill={handleSelectBillAndRedirect}
                       onSelectLegislator={handleSelectLegislatorAndRedirect}
+                      onSearchBills={(query) => {
+                        setSelectedBillId("");
+                        setBillsSearchSeed(query);
+                        navigateTo("/");
+                        setActiveTab("bills");
+                      }}
                       onRefresh={fetchData}
                       stats={stats}
                     />
@@ -638,18 +658,18 @@ export default function App() {
                       onNavigateToPropose={() => setActiveTab("propose")}
                       bookmarkedIds={bookmarkedBillIds}
                       onToggleBookmark={handleToggleBookmark}
+                      initialSearch={billsSearchSeed}
                     />
                   )}
 
                   {activeTab === "watchlist" && (
                     <div id="watchlist-workspace">
-                      <div className="mb-6 p-6 bg-gradient-to-br from-blue-950 via-slate-900 to-blue-900 text-white rounded-3xl border border-blue-800/20 shadow-sm relative overflow-hidden">
-                        <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" />
-                        <h2 className="text-xl md:text-2xl font-black font-display tracking-tight">
-                          My Legislative Watchlist
-                        </h2>
-                        <p className="text-sm text-blue-200 mt-1 max-w-2xl font-medium">
-                          Your curated selection of 10th National Assembly Senate and House bills and custom citizen proposals. Follow active readings, cast votes, and send direct emails to sponsors.
+                      <div className="mb-6 space-y-1">
+                        <h1 className="text-2xl md:text-3xl font-bold font-display tracking-tight text-slate-900">
+                          My Watchlist
+                        </h1>
+                        <p className="text-sm text-slate-500 max-w-2xl">
+                          Bills you’ve saved. Open one to see its progress, vote on it, or write to its sponsor.
                         </p>
                       </div>
                       {bills.filter(b => bookmarkedBillIds.includes(b.id)).length === 0 ? (
@@ -715,10 +735,13 @@ export default function App() {
       <footer className="bg-white border-t border-slate-250/50 py-6 mt-12 text-center" id="platform-clerk-footer">
         <div className="max-w-7xl mx-auto px-4 text-xs text-slate-450 space-y-2">
           <p className="font-semibold">
-            ParliamentTracker — Bridging the gap between the Nigerian National Assembly and the citizenry.
+            ParliamentTracker — an independent guide to bills and members of Nigeria’s Tenth National Assembly.
           </p>
           <p className="text-[11px] text-slate-400">
-            Providing citizen tracking and engagement index scores for the 10th National Assembly.
+            Official records:{" "}
+            <a href="https://nass.gov.ng/" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+              nass.gov.ng
+            </a>
           </p>
         </div>
       </footer>
@@ -738,18 +761,18 @@ export default function App() {
             id="network-pwa-toast"
           >
             {isOnline ? (
-              <Wifi className="w-5 h-5 text-blue-400 animate-pulse" />
+              <Wifi className="w-5 h-5 text-blue-400" />
             ) : (
-              <WifiOff className="w-5 h-5 text-amber-500 animate-pulse" />
+              <WifiOff className="w-5 h-5 text-amber-500" />
             )}
             <div className="flex-1">
-              <h5 className="text-xs font-extrabold tracking-wide uppercase">
-                {isOnline ? "Back Online" : "Assembly Offline Mode"}
+              <h5 className="text-sm font-bold">
+                {isOnline ? "Back online" : "You’re offline"}
               </h5>
               <p className="text-[11px] text-slate-300 mt-0.5 font-medium leading-normal">
                 {isOnline
-                  ? "Registry re-synced with active legislative database nodes."
-                  : "Disconnected. Serving verified offline assembly caches safely."}
+                  ? "Showing the latest data again."
+                  : "You can still browse what was last loaded."}
               </p>
             </div>
             <button
@@ -790,7 +813,7 @@ export default function App() {
                   </button>
                 </div>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed font-semibold">
-                  Add NASS ParliamentTracker directly to your mobile home screen for instantaneous access, standalone briefing layouts, and offline performance audits!
+                  Add ParliamentTracker to your home screen to open it like an app, even when you’re offline.
                 </p>
               </div>
             </div>
@@ -807,7 +830,7 @@ export default function App() {
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold rounded-xl transition shadow-lg shadow-blue-950/40 flex items-center gap-1.5 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Install WebApp</span>
+                <span>Install</span>
               </button>
             </div>
           </motion.div>

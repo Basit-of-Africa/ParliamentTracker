@@ -25,15 +25,12 @@ export default function Header({ activeTab, setActiveTab, stats }: HeaderProps) 
     { id: "bills", label: "Bills" },
     { id: "watchlist", label: "My Watchlist" },
     { id: "mps", label: "Members" },
-    { id: "ai-copilot", label: "NASS Advisor AI" },
-    { id: "propose", label: "Propose Citizen Bill" },
+    { id: "ai-copilot", label: "Ask the Advisor" },
+    { id: "propose", label: "Propose a Bill" },
   ];
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md text-slate-800 border-b border-slate-200/80 font-sans shadow-sm" id="app-header">
-      {/* Top bar with legislative blue colors */}
-      <div className="h-1.5 bg-gradient-to-r from-blue-600 via-neutral-100 to-blue-600 w-full" />
-      
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div 
@@ -44,9 +41,9 @@ export default function Header({ activeTab, setActiveTab, stats }: HeaderProps) 
               <Landmark className="w-8 h-8" />
             </div>
             <div>
-              <h1 className="text-2xl font-extrabold font-display tracking-tight text-slate-900 mt-1">
+              <span className="block text-2xl font-extrabold font-display tracking-tight text-slate-900 mt-1">
                 Parliament<span className="text-blue-600">Tracker</span>
-              </h1>
+              </span>
             </div>
           </div>
 
@@ -59,6 +56,7 @@ export default function Header({ activeTab, setActiveTab, stats }: HeaderProps) 
                   key={tab.id}
                   id={`nav-tab-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
+                  aria-current={active ? "page" : undefined}
                   className={`px-4 py-2 text-xs font-semibold rounded-lg shrink-0 snap-start transition-all whitespace-nowrap ${
                     active
                       ? "bg-blue-600 text-white shadow-sm font-bold"

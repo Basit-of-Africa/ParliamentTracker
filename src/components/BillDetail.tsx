@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ArrowLeft, Landmark, Milestone, Sparkles, CheckCircle2, AlertCircle, Share2, ThumbsUp, ThumbsDown, Vote, MessageSquare, Send, Stars, Play, RefreshCw, Bookmark, ArrowUpRight, Printer, Mail, Check, Clock, ChevronRight, Link2, Copy, Download, FileText, FileCode, ChevronDown } from "lucide-react";
+import { ArrowLeft, Landmark, Milestone, FileText as BriefIcon, CheckCircle2, AlertCircle, Share2, ThumbsUp, ThumbsDown, Vote, MessageSquare, Send, Stars, Play, RefreshCw, Bookmark, ArrowUpRight, Printer, Mail, Check, Clock, ChevronRight, Link2, Copy, Download, FileText, FileCode, ChevronDown } from "lucide-react";
 import { Bill, Chamber, LegislativeStage, UserReview, Legislator } from "../types";
 
 interface BillDetailProps {
@@ -679,7 +679,7 @@ export default function BillDetail({
               onClick={handleShareNative}
               className={`px-3 py-1.5 text-xs font-semibold rounded-xl border flex items-center gap-1.5 transition cursor-pointer shadow-xs ${
                 linkCopied
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                  ? "bg-blue-50 text-blue-700 border-blue-300"
                   : "bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border-slate-205 hover:border-slate-300"
               }`}
               id="btn-share-bill-top"
@@ -687,8 +687,8 @@ export default function BillDetail({
             >
               {linkCopied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600 stroke-[2.5]" />
-                  <span className="text-emerald-700 font-bold">Link Copied!</span>
+                  <Check className="w-3.5 h-3.5 text-blue-600 stroke-[2.5]" />
+                  <span className="text-blue-700 font-bold">Link Copied!</span>
                 </>
               ) : (
                 <>
@@ -834,7 +834,7 @@ export default function BillDetail({
           <div className="space-y-1.5 min-w-[150px]">
             <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Status Index</div>
             <div className="text-slate-705 font-semibold text-xs md:text-sm mt-0.5 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-blue-500" />
               Progress: {bill.stageProgress}% ({bill.currentStage})
             </div>
             {/* Visual Legislative Progress Bar with dynamic first-render motion */}
@@ -879,11 +879,8 @@ export default function BillDetail({
           }`}
           id="tab-trigger-ai-brief"
         >
-          <Sparkles className="w-4.5 h-4.5 text-yellow-500 animate-bounce" />
-          <span className="flex items-center gap-1">
-            <span>AI Impact Brief</span>
-            <span className="text-[9px] px-1 bg-yellow-105 text-yellow-700 border border-yellow-200 rounded font-semibold">PRO</span>
-          </span>
+          <BriefIcon className="w-4.5 h-4.5" />
+          <span>AI summary</span>
         </button>
 
         <button
@@ -923,7 +920,7 @@ export default function BillDetail({
                     </span>
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                    Official 10th Assembly clerk timeline. Tracks progression from initial gazette to presidential assent.
+                    Each stage the bill has to pass, from first reading to the President’s signature.
                   </p>
                 </div>
 
@@ -951,7 +948,7 @@ export default function BillDetail({
               <div className="space-y-1.5 bg-slate-50/70 p-3 rounded-xl border border-slate-200/60">
                 <div className="flex justify-between items-center text-[11px] font-semibold text-slate-600">
                   <span className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+                    <span className="w-2 h-2 rounded-full bg-blue-600" />
                     <span>Current Active Stage: <strong className="text-slate-900">{bill.currentStage}</strong></span>
                   </span>
                   <span className="font-mono text-[10px] text-slate-400">
@@ -1003,7 +1000,7 @@ export default function BillDetail({
 
                 {/* Animated Dynamic Progress Line */}
                 <motion.div
-                  className="absolute left-[17px] top-6 w-0.5 bg-gradient-to-b from-blue-600 via-blue-500 to-amber-500 rounded-full origin-top"
+                  className="absolute left-[17px] top-6 w-0.5 bg-blue-500 rounded-full origin-top"
                   initial={{ height: 0 }}
                   animate={{
                     height: (() => {
@@ -1097,7 +1094,7 @@ export default function BillDetail({
                         transition={{ type: "spring", stiffness: 400, damping: 25 }}
                         className={`flex-1 p-4 rounded-xl border transition-all duration-300 ${
                           isCurrent 
-                            ? "bg-gradient-to-r from-amber-50/70 to-white border-amber-300 shadow-sm shadow-amber-500/5 ring-1 ring-amber-300/40" 
+                            ? "bg-amber-50/70 border-amber-300" 
                             : isCompleted 
                             ? "bg-slate-50/70 hover:bg-slate-50 border-slate-200/70 shadow-2xs" 
                             : "bg-white border-slate-150 text-slate-400"
@@ -1116,7 +1113,7 @@ export default function BillDetail({
                                   exit={{ scale: 0.7, opacity: 0 }}
                                   className="inline-flex items-center gap-1 text-[9px] px-2 py-0.5 rounded-full bg-amber-500 text-white font-extrabold uppercase tracking-wider shadow-2xs font-sans"
                                 >
-                                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping inline-block" />
+                                  <span className="w-1.5 h-1.5 rounded-full bg-white inline-block" />
                                   <span>Active Stage</span>
                                 </motion.span>
                               )}
@@ -1175,7 +1172,7 @@ export default function BillDetail({
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-base font-bold font-display text-slate-900 flex items-center gap-1.5">
-                    <Sparkles className="w-5 h-5 text-yellow-500" />
+                    <BriefIcon className="w-5 h-5 text-blue-600" />
                     <span>Gemini AI Pro Legislative Intelligence</span>
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -1269,7 +1266,7 @@ export default function BillDetail({
                 </div>
               ) : (
                 <div className="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                  <Stars className="w-8 h-8 text-yellow-500 mx-auto animate-bounce mb-3" />
+                  <Stars className="w-8 h-8 text-yellow-500 mx-auto mb-3" />
                   <h4 className="text-sm font-bold text-slate-800">AI Analysis Needs Initialization</h4>
                   <p className="text-xs text-slate-500 mt-1.5 max-w-sm mx-auto">
                     This citizen-drafted bill has not been run through the policy analyzer yet. Advance its stage or query NASS AI to trigger.
@@ -1385,11 +1382,11 @@ export default function BillDetail({
           {/* CITIZEN POLL / PUBLIC SURVEY */}
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <h3 className="text-sm font-bold font-display text-slate-900 flex items-center gap-1.5">
-              <Vote className="w-5.5 h-5.5 text-blue-600 animate-bounce" />
+              <Vote className="w-5.5 h-5.5 text-blue-600" />
               <span>Participatory Citizen Poll</span>
             </h3>
             <p className="text-sm text-slate-500 leading-normal font-medium">
-              Is this legislative act beneficial for Nigeria? Cast your vote securely. Results are tabulated in real-time.
+              Do you support this bill? Add your vote.
             </p>
 
             {/* Support percentages */}
@@ -1473,7 +1470,7 @@ export default function BillDetail({
                   onClick={handleCopyLink}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition flex items-center gap-1 cursor-pointer ${
                     linkCopied
-                      ? "bg-emerald-600 text-white shadow-xs"
+                      ? "bg-blue-800 text-white shadow-xs"
                       : "bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
                   }`}
                   id="btn-copy-direct-bill-link"
@@ -1527,7 +1524,7 @@ export default function BillDetail({
                   title="Share on WhatsApp"
                   id="btn-share-whatsapp"
                 >
-                  <span className="text-emerald-500 font-extrabold text-sm">💬</span>
+                  <span className="text-slate-700 font-extrabold text-sm">💬</span>
                   <span>WhatsApp</span>
                 </button>
 
@@ -1658,10 +1655,10 @@ export default function BillDetail({
           <div className="bg-slate-50 text-slate-800 rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <h3 className="text-sm font-bold font-display text-slate-900 flex items-center gap-1.5">
               <Play className="w-4.5 h-4.5 text-blue-600 transform rotate-90" />
-              <span>NASS Legislative Simulator</span>
+              <span>Update stage (demo)</span>
             </h3>
             <p className="text-xs text-slate-500 leading-normal font-medium">
-              Move this bill stage to test how the stepper, metrics, and timeline records auto-update seamlessly in state!
+              Changes this bill’s stage for demonstration purposes.
             </p>
 
             <form onSubmit={handleStageSimulateSubmit} className="space-y-3 pt-1.5 text-xs">
@@ -1720,7 +1717,7 @@ export default function BillDetail({
             className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-xs font-bold border border-slate-800"
             id="share-toast-notification"
           >
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
             <span>{toastMessage}</span>
           </motion.div>
         )}
