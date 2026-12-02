@@ -543,7 +543,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-paper text-ink flex flex-col font-sans selection:bg-accent-soft">
+    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans selection:bg-blue-500/20 selection:text-blue-600">
       
       {/* Platform Header */}
       <Header activeTab={activeTab} setActiveTab={(tab) => {
@@ -554,26 +554,26 @@ export default function App() {
       }} stats={stats} />
 
       {/* Main Container Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         
         {loading && (
           <div className="flex flex-col items-center justify-center py-20 space-y-4" id="starting-loader-screen">
-            <div className="w-8 h-8 border-2 border-rule border-t-ink rounded-full animate-spin" />
-            <span className="text-sm text-ink-3">Loading bills and members…</span>
+            <div className="w-10 h-10 border-4 border-blue-500/30 border-t-blue-600 rounded-full animate-spin" />
+            <span className="text-sm text-slate-500 font-medium">Loading bills and members…</span>
           </div>
         )}
 
         {error && (
           <div className="bg-red-50 text-red-800 border border-red-200 rounded-2xl p-5 mb-8 flex flex-col items-start gap-3" id="error-sync-banner">
             <h4 className="font-bold flex items-center gap-1.5 font-display text-sm">
-              🚨 Assembly Synchronization Failure
+              Couldn’t load the latest data
             </h4>
             <p className="text-xs leading-relaxed text-red-700">{error}</p>
             <button
               onClick={fetchData}
               className="px-4 py-2 bg-red-600 hover:bg-red-750 text-white rounded-lg text-xs font-semibold transition"
             >
-              Retry Connection
+              Try again
             </button>
           </div>
         )}
@@ -664,13 +664,12 @@ export default function App() {
 
                   {activeTab === "watchlist" && (
                     <div id="watchlist-workspace">
-                      <div className="mb-6 p-6 bg-gradient-to-br from-blue-950 via-slate-900 to-blue-900 text-white rounded-3xl border border-blue-800/20 shadow-sm relative overflow-hidden">
-                        <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" />
-                        <h2 className="text-xl md:text-2xl font-black font-display tracking-tight">
-                          My Legislative Watchlist
-                        </h2>
-                        <p className="text-sm text-blue-200 mt-1 max-w-2xl font-medium">
-                          Your curated selection of 10th National Assembly Senate and House bills and custom citizen proposals. Follow active readings, cast votes, and send direct emails to sponsors.
+                      <div className="mb-6 space-y-1">
+                        <h1 className="text-2xl md:text-3xl font-bold font-display tracking-tight text-slate-900">
+                          My Watchlist
+                        </h1>
+                        <p className="text-sm text-slate-500 max-w-2xl">
+                          Bills you’ve saved. Open one to see its progress, vote on it, or write to its sponsor.
                         </p>
                       </div>
                       {bills.filter(b => bookmarkedBillIds.includes(b.id)).length === 0 ? (
@@ -733,17 +732,14 @@ export default function App() {
       </main>
 
       {/* Humble, clean, professional page footer */}
-      <footer className="mt-16 border-t-2 border-ink" id="platform-clerk-footer">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 text-sm text-ink-3">
-          <div>
-            <p className="font-serif text-lg font-semibold text-ink">Parliament Tracker</p>
-            <p className="mt-1 max-w-md">
-              An independent guide to bills and members of Nigeria’s Tenth National Assembly.
-            </p>
-          </div>
-          <p className="sm:text-right">
+      <footer className="bg-white border-t border-slate-250/50 py-6 mt-12 text-center" id="platform-clerk-footer">
+        <div className="max-w-7xl mx-auto px-4 text-xs text-slate-450 space-y-2">
+          <p className="font-semibold">
+            ParliamentTracker — an independent guide to bills and members of Nigeria’s Tenth National Assembly.
+          </p>
+          <p className="text-[11px] text-slate-400">
             Official records:{" "}
-            <a href="https://nass.gov.ng/" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline underline-offset-[3px]">
+            <a href="https://nass.gov.ng/" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
               nass.gov.ng
             </a>
           </p>
@@ -765,18 +761,18 @@ export default function App() {
             id="network-pwa-toast"
           >
             {isOnline ? (
-              <Wifi className="w-5 h-5 text-blue-400 animate-pulse" />
+              <Wifi className="w-5 h-5 text-blue-400" />
             ) : (
-              <WifiOff className="w-5 h-5 text-amber-500 animate-pulse" />
+              <WifiOff className="w-5 h-5 text-amber-500" />
             )}
             <div className="flex-1">
-              <h5 className="text-xs font-extrabold tracking-wide uppercase">
-                {isOnline ? "Back Online" : "Assembly Offline Mode"}
+              <h5 className="text-sm font-bold">
+                {isOnline ? "Back online" : "You’re offline"}
               </h5>
               <p className="text-[11px] text-slate-300 mt-0.5 font-medium leading-normal">
                 {isOnline
-                  ? "Registry re-synced with active legislative database nodes."
-                  : "Disconnected. Serving verified offline assembly caches safely."}
+                  ? "Showing the latest data again."
+                  : "You can still browse what was last loaded."}
               </p>
             </div>
             <button
@@ -817,7 +813,7 @@ export default function App() {
                   </button>
                 </div>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed font-semibold">
-                  Add NASS ParliamentTracker directly to your mobile home screen for instantaneous access, standalone briefing layouts, and offline performance audits!
+                  Add ParliamentTracker to your home screen to open it like an app, even when you’re offline.
                 </p>
               </div>
             </div>
@@ -834,7 +830,7 @@ export default function App() {
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold rounded-xl transition shadow-lg shadow-blue-950/40 flex items-center gap-1.5 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Install WebApp</span>
+                <span>Install</span>
               </button>
             </div>
           </motion.div>
@@ -849,10 +845,9 @@ export default function App() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.8, y: 15 }}
             onClick={scrollToTop}
-            className="fixed bottom-5 right-5 z-40 p-2.5 bg-ink hover:bg-accent-strong text-paper transition-colors cursor-pointer flex items-center justify-center group"
+            className="fixed bottom-6 right-6 z-40 p-3 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg shadow-blue-600/20 border border-blue-500/30 transition-all hover:scale-110 active:scale-90 cursor-pointer flex items-center justify-center group"
             id="btn-scroll-to-top"
-            title="Back to top"
-            aria-label="Back to top"
+            title="Scroll back to top"
           >
             <ChevronUp className="w-5 h-5 transition-transform group-hover:-translate-y-0.5" />
           </motion.button>

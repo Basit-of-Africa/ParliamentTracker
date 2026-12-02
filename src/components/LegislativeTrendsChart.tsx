@@ -21,9 +21,7 @@ import {
   Calendar, 
   CheckCircle2, 
   FilePlus2, 
-  BarChart3,
-  Percent,
-  Sparkles
+  Percent
 } from "lucide-react";
 
 interface LegislativeTrendsChartProps {
@@ -210,9 +208,9 @@ export default function LegislativeTrendsChart({
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-emerald-300">
+            <div className="flex items-center justify-between text-amber-300">
               <span className="flex items-center gap-1.5 font-medium">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block shadow-xs shadow-emerald-500/50" />
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block shadow-xs shadow-amber-500/50" />
                 <span>Passed / Assented:</span>
               </span>
               <span className="font-mono font-bold text-sm text-white">
@@ -235,31 +233,27 @@ export default function LegislativeTrendsChart({
 
   return (
     <section 
-      className="bg-white rounded-3xl border border-slate-200/90 p-6 md:p-8 shadow-xs space-y-6"
+      className="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 space-y-6"
       id="legislative-trends-chart-section"
     >
       {/* Header & Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-150/80 pb-5">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-100 text-[11px] font-bold tracking-tight uppercase">
-            <BarChart3 className="w-3.5 h-3.5 text-blue-600" />
-            <span>Annual Parliamentary Dynamics</span>
-          </div>
-          <h2 className="text-xl md:text-2xl font-black font-display text-slate-900 tracking-tight flex items-center gap-2">
-            <span>Legislative Velocity Trend</span>
+          <h2 className="text-xl md:text-2xl font-bold font-display text-slate-900 tracking-tight flex items-center gap-2">
+            <span>Bills introduced and passed</span>
             <span className="text-blue-600 text-lg md:text-xl font-normal font-sans">
               ({selectedYear})
             </span>
           </h2>
           <p className="text-xs md:text-sm text-slate-500 leading-relaxed font-sans">
-            Monthly progression comparing newly gazetted bill introductions against passed acts assented into law.
+            Bills introduced each month, compared with bills signed into law.
           </p>
         </div>
 
         {/* Right Controls: Year Selector & View Filter */}
         <div className="flex flex-wrap items-center gap-3">
           {/* Year Buttons */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" id="year-selector-tabs">
+          <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 max-w-full overflow-x-auto scrollbar-none" id="year-selector-tabs">
             {availableYears.map((yr) => {
               const isCurrent = yr === 2026;
               const isSelected = selectedYear === yr;
@@ -312,7 +306,7 @@ export default function LegislativeTrendsChart({
               onClick={() => setActiveMetric("passed")}
               className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                 activeMetric === "passed"
-                  ? "bg-emerald-600 text-white shadow-xs"
+                  ? "bg-amber-600 text-white shadow-xs"
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
@@ -342,12 +336,12 @@ export default function LegislativeTrendsChart({
         <div className="bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/80 flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
             <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" />
               <span>Passed / Assented</span>
             </span>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-xl md:text-2xl font-bold font-display text-emerald-600">
+            <span className="text-xl md:text-2xl font-bold font-display text-amber-600">
               {yearTotals.passed.toLocaleString()}
             </span>
             <span className="text-[11px] text-slate-400 font-medium">Acts</span>
@@ -453,10 +447,10 @@ export default function LegislativeTrendsChart({
                 type="monotone"
                 dataKey="passed"
                 name="passed"
-                stroke="#10b981"
+                stroke="#d97706"
                 strokeWidth={3}
-                dot={{ r: 4, fill: "#10b981", stroke: "#ffffff", strokeWidth: 2 }}
-                activeDot={{ r: 7, fill: "#059669", stroke: "#d1fae5", strokeWidth: 3 }}
+                dot={{ r: 4, fill: "#d97706", stroke: "#ffffff", strokeWidth: 2 }}
+                activeDot={{ r: 7, fill: "#b45309", stroke: "#fef3c7", strokeWidth: 3 }}
                 animationDuration={900}
               />
             )}
@@ -464,18 +458,6 @@ export default function LegislativeTrendsChart({
         </ResponsiveContainer>
       </div>
 
-      {/* Footer Insight Note */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-sans">
-        <div className="flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-          <span>
-            Data grounded in official Tenth National Assembly Hansards and Federal Ministry of Information gazettes.
-          </span>
-        </div>
-        <span className="font-mono text-slate-400">
-          Sync Cycle: Real-time
-        </span>
-      </div>
     </section>
   );
 }

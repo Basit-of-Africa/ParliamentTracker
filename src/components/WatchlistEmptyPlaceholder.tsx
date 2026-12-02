@@ -9,7 +9,6 @@ import {
   Bookmark, 
   BookmarkCheck, 
   Compass, 
-  Sparkles, 
   ArrowRight, 
   Plus, 
   Landmark, 
@@ -209,8 +208,8 @@ export default function WatchlistEmptyPlaceholder({
               <line x1="178" y1="174" x2="280" y2="174" stroke="#94a3b8" strokeWidth="2.5" strokeLinecap="round" opacity="0.25" />
 
               {/* Official Stamp Outline */}
-              <rect x="178" y="190" width="52" height="14" rx="4" fill="#f0fdf4" stroke="#86efac" strokeWidth="1" />
-              <text x="184" y="200" fill="#16a34a" fontSize="7" fontWeight="bold" fontFamily="monospace">
+              <rect x="178" y="190" width="52" height="14" rx="4" fill="#eff6ff" stroke="#93c5fd" strokeWidth="1" />
+              <text x="184" y="200" fill="#2563eb" fontSize="7" fontWeight="bold" fontFamily="monospace">
                 NASS • GAZETTE
               </text>
             </g>
@@ -237,8 +236,8 @@ export default function WatchlistEmptyPlaceholder({
             {/* Floating Live Badge Left: "First Reading" */}
             <g transform="translate(68, 140)" filter="url(#badgeShadow)">
               <rect width="96" height="30" rx="8" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1" />
-              <circle cx="16" cy="15" r="4" fill="#22c55e" />
-              <circle cx="16" cy="15" r="7" stroke="#86efac" strokeWidth="1" strokeDasharray="2 2" />
+              <circle cx="16" cy="15" r="4" fill="#2563eb" />
+              <circle cx="16" cy="15" r="7" stroke="#93c5fd" strokeWidth="1" strokeDasharray="2 2" />
               <text x="28" y="18" fill="#334155" fontSize="9" fontWeight="bold" fontFamily="sans-serif">
                 Active Readings
               </text>
@@ -279,17 +278,12 @@ export default function WatchlistEmptyPlaceholder({
 
         {/* Textual Guidance & Value Proposition */}
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-xs font-bold uppercase tracking-wider">
-            <Bookmark className="w-3.5 h-3.5 text-blue-600" />
-            <span>Personalized Legislative Radar</span>
-          </div>
-
-          <h3 className="text-2xl md:text-3xl font-black font-display text-slate-900 tracking-tight">
-            Your Watchlist is Ready to Fill
+          <h3 className="text-2xl md:text-3xl font-bold font-display text-slate-900 tracking-tight">
+            Your watchlist is empty
           </h3>
 
           <p className="text-sm md:text-base text-slate-600 leading-relaxed font-sans max-w-lg mx-auto">
-            You haven't bookmarked any bills yet. Follow key acts and motions through the 10th National Assembly to monitor first readings, public hearings, and presidential assent in real time.
+            Save bills here to keep track of where they are. Use the bookmark button on any bill, or start with one of the bills below.
           </p>
         </div>
 
@@ -322,7 +316,7 @@ export default function WatchlistEmptyPlaceholder({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h4 className="text-sm font-bold text-slate-900 font-display flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-amber-500" />
+                <TrendingUp className="w-4 h-4 text-blue-600" />
                 <span>Trending Bills to Get You Started</span>
               </h4>
               <p className="text-xs text-slate-500 font-sans">
@@ -330,7 +324,7 @@ export default function WatchlistEmptyPlaceholder({
               </p>
             </div>
             <span className="text-[11px] font-mono text-slate-400 font-medium">
-              10th Assembly Curated
+              Suggested
             </span>
           </div>
 

@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef, useEffect } from "react";
-import { Sparkles, Send, Bot, User, Trash2, HelpCircle, Search, Eye, ExternalLink, Globe } from "lucide-react";
+import { Send, Bot, User, Trash2, HelpCircle, Search, Eye, ExternalLink, Globe } from "lucide-react";
 import { ChatMessage, Bill } from "../types";
 
 interface AICopilotProps {
@@ -239,7 +239,7 @@ export default function AICopilot({ bills, selectedBillId, onSetSelectedBillId }
         <div className="px-5 py-3.5 border-b border-slate-150 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="p-1.5 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg">
-              <Bot className="w-5 h-5 animate-pulse" />
+              <Bot className="w-5 h-5" />
             </div>
             <div>
               <h4 className="text-sm font-extrabold text-slate-900">National Assembly Intelligence Assistant</h4>
@@ -310,7 +310,7 @@ export default function AICopilot({ bills, selectedBillId, onSetSelectedBillId }
             <div className="space-y-2">
               <span className="text-[10px] font-bold text-slate-400 uppercase flex items-center gap-1">
                 <HelpCircle className="w-3.5 h-3.5" />
-                <span>Recommended Legislative Briefings</span>
+                <span>Suggested questions</span>
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {presetQueries.map((chip, idx) => (
@@ -340,7 +340,7 @@ export default function AICopilot({ bills, selectedBillId, onSetSelectedBillId }
               }`}
               title="Toggle Live Google Search Grounding to source actual news!"
             >
-              <Globe className={`w-4 h-4 ${enableWebSearch ? "text-blue-500 animate-pulse" : ""}`} />
+              <Globe className={`w-4 h-4 ${enableWebSearch ? "text-blue-500" : ""}`} />
               <span className="hidden sm:inline">Enable Web Search</span>
             </button>
 

@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from "react";
-import { ShieldAlert, BookOpen, Send, Sparkles, Landmark, Users, Stars, ArrowRight, HelpCircle } from "lucide-react";
+import { ShieldAlert, BookOpen, Send, Landmark, Users, Stars, ArrowRight, HelpCircle } from "lucide-react";
 import { Legislator, Chamber, BillCategory, Bill, LegislativeStage } from "../types";
 
 interface CitizenProposalProps {
@@ -215,11 +215,11 @@ export default function CitizenProposal({ legislators, onNavigateToBill, onRefre
         <div className="bg-white rounded-2xl border border-slate-205 p-5 shadow-sm space-y-4">
           <div className="flex items-center gap-2">
             <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
-              <BookOpen className="w-5 h-5 animate-pulse" />
+              <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-extrabold font-display text-slate-900">Propose Citizen Legislation</h3>
-              <p className="text-sm text-slate-500 mt-0.5 font-medium">Empowering people-led governance. Pitch a bill draft, align with an active Sponsor, and run AI Impact analysis.</p>
+              <h3 className="text-base font-extrabold font-display text-slate-900">Propose a bill</h3>
+              <p className="text-sm text-slate-500 mt-0.5 font-medium">Describe the law you’d like to see and choose a member you’d like to sponsor it.</p>
             </div>
           </div>
         </div>
@@ -322,8 +322,8 @@ export default function CitizenProposal({ legislators, onNavigateToBill, onRefre
                 disabled={drafting}
                 className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-extrabold rounded-xl transition text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer"
               >
-                <Sparkles className={`w-4.5 h-4.5 text-yellow-300 ${drafting ? "animate-spin" : ""}`} />
-                <span>{drafting ? "Gemini AI is Refining Draft & Compiling Projections..." : "Draft & Submit Citizen Bill"}</span>
+                <Send className="w-4 h-4" />
+                <span>{drafting ? "Submitting…" : "Submit proposal"}</span>
               </button>
             </div>
 
@@ -331,11 +331,11 @@ export default function CitizenProposal({ legislators, onNavigateToBill, onRefre
         ) : (
           /* Successful creation display screen */
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6 text-center animate-fade" id="proposal-success-panel">
-            <Stars className="w-12 h-12 text-yellow-500 mx-auto animate-bounce" />
+            <Stars className="w-12 h-12 text-yellow-500 mx-auto" />
             <div>
-              <h3 className="text-lg font-extrabold text-slate-900 font-display">Legislation Successfully Drafted & Registered!</h3>
+              <h3 className="text-lg font-extrabold text-slate-900 font-display">Proposal submitted</h3>
               <p className="text-sm text-slate-500 max-w-md mx-auto mt-1.5 font-medium">
-                Your proposal has been refined into a formal legislative bill on the server side and mapped directly to your Sponsor's tracking log!
+                Your proposal has been added to this site. It hasn’t been sent to the National Assembly or to the member you chose.
               </p>
             </div>
 
@@ -357,7 +357,7 @@ export default function CitizenProposal({ legislators, onNavigateToBill, onRefre
                 onClick={() => onNavigateToBill(draftResult.id)}
                 className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition"
               >
-                <span>Track Dynamic Progress</span>
+                <span>View proposal</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
 
@@ -392,7 +392,7 @@ export default function CitizenProposal({ legislators, onNavigateToBill, onRefre
                 <span className="w-5 h-5 rounded-lg bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center font-mono font-bold text-[10px]">1</span>
                 <span>Draft Submission & Sponsor Matching</span>
               </h4>
-              <p className="text-xs md:text-sm text-slate-550 pl-6 text-justify font-medium">
+              <p className="text-xs md:text-sm text-slate-550 pl-6 font-medium">
                 A draft outlines legal principles. It is matched to an active Senator/Honourable.
               </p>
             </div>
@@ -402,7 +402,7 @@ export default function CitizenProposal({ legislators, onNavigateToBill, onRefre
                 <span className="w-5 h-5 rounded-lg bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center font-mono font-bold text-[10px]">2</span>
                 <span>First and Second Readings</span>
               </h4>
-              <p className="text-xs md:text-sm text-slate-550 pl-6 text-justify font-medium">
+              <p className="text-xs md:text-sm text-slate-550 pl-6 font-medium">
                 Chamber clerks publish the bill text in general gazettes and legislative leaders debate general principles.
               </p>
             </div>
@@ -412,7 +412,7 @@ export default function CitizenProposal({ legislators, onNavigateToBill, onRefre
                 <span className="w-5 h-5 rounded-lg bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center font-mono font-bold text-[10px]">3</span>
                 <span>Committee Stage</span>
               </h4>
-              <p className="text-xs md:text-sm text-slate-550 pl-6 text-justify font-medium">
+              <p className="text-xs md:text-sm text-slate-550 pl-6 font-medium">
                 Referred to dynamic specialized committees (like ICT, Finance, Health) for public consultation, hearing citizen audits, and refining sections clause-by-clause.
               </p>
             </div>
@@ -422,16 +422,16 @@ export default function CitizenProposal({ legislators, onNavigateToBill, onRefre
                 <span className="w-5 h-5 rounded-lg bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center font-mono font-bold text-[10px]">4</span>
                 <span>Third Reading & Presidential Assent</span>
               </h4>
-              <p className="text-xs md:text-sm text-slate-550 pl-6 text-justify font-medium">
+              <p className="text-xs md:text-sm text-slate-550 pl-6 font-medium">
                 The full house votes. If passed, it is transmitted in concurrence to the sister chamber, and then to the President's desk for signature into law.
               </p>
             </div>
           </div>
 
-          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-[10px] text-slate-500 leading-normal text-justify flex gap-2 font-medium">
+          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-[10px] text-slate-500 leading-normal flex gap-2 font-medium">
             <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <span>
-              <strong>Note on AI:</strong> ParliamentTracker uses server-side Gemini intelligence models to structure and audit citizen pitches, providing public impact ratings and draft compliance tags automatically. Perfecting transparent democracy.
+              <strong>About AI:</strong> When available, an AI model (Gemini) helps format proposals and summarise their likely impact. Its output can be wrong.
             </span>
           </div>
 

@@ -4,6 +4,8 @@
  */
 
 import React from "react";
+import { Landmark, FileText, Users, Vote, Percent } from "lucide-react";
+import { Chamber } from "../types";
 
 interface HeaderProps {
   activeTab: string;
@@ -17,84 +19,57 @@ interface HeaderProps {
   };
 }
 
-const TABS = [
-  { id: "home", label: "Home" },
-  { id: "bills", label: "Bills" },
-  { id: "mps", label: "Members" },
-  { id: "watchlist", label: "My watchlist" },
-  { id: "ai-copilot", label: "Ask a question" },
-  { id: "propose", label: "Propose a bill" },
-];
-
-export default function Header({ activeTab, setActiveTab }: HeaderProps) {
-  const today = new Date().toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+export default function Header({ activeTab, setActiveTab, stats }: HeaderProps) {
+  const tabs = [
+    { id: "home", label: "Overview" },
+    { id: "bills", label: "Bills" },
+    { id: "watchlist", label: "My Watchlist" },
+    { id: "mps", label: "Members" },
+    { id: "ai-copilot", label: "Ask the Advisor" },
+    { id: "propose", label: "Propose a Bill" },
+  ];
 
   return (
-    <>
-      {/* Masthead: scrolls away, like the top of a newspaper page. */}
-      <header className="bg-paper" id="app-header">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-4 py-2 text-xs text-ink-3 border-b border-rule">
-            <span>{today}</span>
-            <span className="hidden sm:inline">Tenth National Assembly, 2023–2027</span>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1 sm:gap-6 pt-5 pb-4 sm:pt-7 sm:pb-5">
-            <button
-              type="button"
-              onClick={() => setActiveTab("home")}
-              className="text-left cursor-pointer"
-              aria-label="Parliament Tracker, home"
-            >
-              <span className="block font-serif text-[2rem] sm:text-[2.6rem] leading-none font-semibold tracking-[-0.01em] text-ink">
-                Parliament Tracker
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md text-slate-800 border-b border-slate-200/80 font-sans shadow-sm" id="app-header">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div 
+            onClick={() => setActiveTab("home")} 
+            className="flex items-center gap-3 cursor-pointer hover:opacity-90 select-none transition"
+          >
+            <div className="p-2.5 bg-blue-50 text-blue-600 rounded-xl border border-blue-200/80">
+              <Landmark className="w-8 h-8" />
+            </div>
+            <div>
+              <span className="block text-2xl font-extrabold font-display tracking-tight text-slate-900 mt-1">
+                Parliament<span className="text-blue-600">Tracker</span>
               </span>
-            </button>
-            <p className="text-sm text-ink-2 sm:text-right sm:max-w-xs leading-snug">
-              Bills and members of Nigeria’s National Assembly
-            </p>
+            </div>
           </div>
-        </div>
-      </header>
 
-      {/* Section navigation: stays at the top while you scroll. */}
-      <nav
-        className="sticky top-0 z-40 bg-paper/95 backdrop-blur-sm border-t-2 border-ink border-b border-b-rule"
-        id="main-navigation"
-        aria-label="Sections"
-      >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* On narrow screens the list scrolls sideways; the fade at the right edge
-              shows there is more, and the end padding lets the last item clear it. */}
-          <ul className="flex gap-6 sm:gap-8 overflow-x-auto scrollbar-none pr-10 sm:pr-0 [mask-image:linear-gradient(to_right,black_82%,transparent)] sm:[mask-image:none]">
-            {TABS.map((tab) => {
+          {/* Navigation Tab Bar */}
+          <nav className="flex overflow-x-auto flex-nowrap md:flex-wrap gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 scrollbar-none max-w-full snap-x" id="main-navigation">
+            {tabs.map((tab) => {
               const active = activeTab === tab.id;
               return (
-                <li key={tab.id} className="shrink-0">
-                  <button
-                    type="button"
-                    id={`nav-tab-${tab.id}`}
-                    onClick={() => setActiveTab(tab.id)}
-                    aria-current={active ? "page" : undefined}
-                    className={`py-3 text-[15px] font-semibold border-b-[3px] -mb-px whitespace-nowrap cursor-pointer transition-colors ${
-                      active
-                        ? "border-accent text-ink"
-                        : "border-transparent text-ink-2 hover:text-ink hover:border-rule"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                </li>
+                <button
+                  key={tab.id}
+                  id={`nav-tab-${tab.id}`}
+                  onClick={() => setActiveTab(tab.id)}
+                  aria-current={active ? "page" : undefined}
+                  className={`px-4 py-2 text-xs font-semibold rounded-lg shrink-0 snap-start transition-all whitespace-nowrap ${
+                    active
+                      ? "bg-blue-600 text-white shadow-sm font-bold"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
+                  }`}
+                >
+                  {tab.label}
+                </button>
               );
             })}
-          </ul>
+          </nav>
         </div>
-      </nav>
-    </>
+      </div>
+    </header>
   );
 }
